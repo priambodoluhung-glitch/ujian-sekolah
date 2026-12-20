@@ -54,6 +54,11 @@
   .tersimpan{font-size:12px;color:var(--hijau)}
   .tersembunyi{display:none!important}
 </style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>.materi{font-size:calc(15px * var(--skala));line-height:1.6;white-space:pre-wrap;background:#0e1428;border:1px solid var(--garis);border-left:3px solid var(--aksen);border-radius:10px;padding:12px 14px;margin:8px 0 4px;max-height:45vh;overflow:auto}
+.materi:empty{display:none}.gbr{display:block;max-width:100%;height:auto;border-radius:8px;margin:8px 0;background:#fff;pointer-events:none;-webkit-user-drag:none}</style>
 </head>
 <body>
 <!-- ========== MASUK ========== -->
@@ -111,6 +116,7 @@
       <div id="wm"></div>
       <div class="soal">
         <div class="redup" id="nomorSoal"></div>
+        <div class="materi" id="materiSoal"></div>
         <div class="teksSoal" id="teksSoal"></div>
         <div id="daftarOpsi"></div>
         <div id="navBawah">
@@ -222,7 +228,7 @@ function mulaiUjian(){
   aktif = true; sisa = U.sisa_detik;
   $("judulUjian").textContent = U.judul;
   $("namaAtas").textContent = `${U.nama} • ${U.nis} • ${U.kelas}`;
-  if(U.pengumuman){ $("pengumuman").textContent = U.pengumuman; }
+  { const t=[U.petunjuk,U.pengumuman].filter(Boolean).join("\n"); if(t){ $("pengumuman").textContent = t; $("pengumuman").style.whiteSpace="pre-wrap"; } }
   perbaruiPel(U.pelanggaran);
   if(K("watermark")){
     const baris = (`${U.nama} • ${U.nis} • ${U.kelas}    `).repeat(8);
@@ -244,17 +250,25 @@ function detik(){
 }
 
 function hurufOpsi(i){ return String.fromCharCode(65+i); }
+// Format konten: teks biasa, gambar [img:data:...], rumus LaTeX $...$
+function konten(t){
+  return esc(t||"").replace(/\[img:(data:image\/(?:webp|png|jpeg|gif);base64,[A-Za-z0-9+/=]+)\]/g,(m,u)=>`<img class="gbr" src="${u}" alt="" draggable="false">`);
+}
+function rumus(el){ try{ if(window.renderMathInElement) renderMathInElement(el,{delimiters:[{left:"$$",right:"$$",display:true},{left:"$",right:"$",display:false}],throwOnError:false}); }catch{} }
 function render(){
   const s = U.soal[idx]; if(!s) return;
-  $("nomorSoal").textContent = `Soal ${idx+1} dari ${U.soal.length}` + (s.tipe==="pgk"?" • pilih lebih dari satu":"");
-  $("teksSoal").textContent = s.teks;
+  const g = s.grup ? U.soal.filter(x=>x.grup===s.grup) : [];
+  $("nomorSoal").textContent = `Soal ${idx+1} dari ${U.soal.length}` + (s.tipe==="pgk"?" • pilih lebih dari satu":"") + (g.length>1?` • bacaan untuk soal ${U.soal.indexOf(g[0])+1}–${U.soal.indexOf(g[g.length-1])+1}`:"");
+  $("materiSoal").innerHTML = konten(s.materi);
+  $("teksSoal").innerHTML = konten(s.teks);
   const j = U.jawaban[s.id];
   const opsi = s.tipe==="bs" && (!s.opsi || !s.opsi.length) ? ["Benar","Salah"] : s.opsi;
   $("daftarOpsi").innerHTML = opsi.map((o,i)=>{
     const dipilih = s.tipe==="pgk" ? Array.isArray(j) && j.includes(o) : j===o;
-    return `<button class="opsi ${dipilih?"pilih":""}" data-o="${esc(o)}"><span class="huruf">${hurufOpsi(i)}</span><span>${esc(o)}</span></button>`;
+    return `<button class="opsi ${dipilih?"pilih":""}" data-i="${i}"><span class="huruf">${hurufOpsi(i)}</span><span>${konten(o)}</span></button>`;
   }).join("");
-  document.querySelectorAll(".opsi").forEach(b=>b.onclick=()=>pilih(s,b.dataset.o));
+  document.querySelectorAll(".opsi").forEach(b=>b.onclick=()=>pilih(s,opsi[+b.dataset.i]));
+  rumus($("areaSoal"));
   $("btnPrev").disabled = idx===0; $("btnNext").disabled = idx===U.soal.length-1;
   $("btnRagu").classList.toggle("on", ragu.has(s.id));
   buatGrid();
