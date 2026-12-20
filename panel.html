@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel Ruang Ujian</title>
+<style>
+  :root{--bg:#0b1020;--kartu:#131a2e;--kartu2:#0e1428;--garis:#25304d;--teks:#e8ecf6;--redup:#8c97b3;--aksen:#22c3e6;--merah:#ef5b5b;--kuning:#f5c451;--hijau:#3ecf8e;--ungu:#a78bfa}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--teks);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px}
+  button{font:inherit;cursor:pointer;border:1px solid var(--garis);border-radius:10px;background:#1b2440;color:var(--teks);padding:9px 14px}
+  button:hover{border-color:var(--aksen)}
+  button.utama{background:var(--aksen);color:#04202a;border-color:var(--aksen);font-weight:700}
+  button.bahaya{color:var(--merah);border-color:#5a2630}
+  button.kecil{padding:5px 10px;font-size:13px}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  input,select,textarea{font:inherit;background:var(--kartu2);color:var(--teks);border:1px solid var(--garis);border-radius:10px;padding:10px 12px;width:100%}
+  textarea{min-height:90px;resize:vertical}
+  label{display:block;font-size:13px;color:var(--redup);margin:12px 0 5px}
+  .atas{position:sticky;top:0;z-index:5;background:#0e1428ee;backdrop-filter:blur(6px);border-bottom:1px solid var(--garis);display:flex;align-items:center;gap:12px;padding:10px 18px}
+  .atas .logo{font-weight:800;letter-spacing:.3px}
+  .atas nav{display:flex;gap:6px;flex-wrap:wrap}
+  .atas nav button.on{border-color:var(--aksen);color:var(--aksen)}
+  .isi{max-width:1100px;margin:0 auto;padding:18px}
+  .kartu{background:var(--kartu);border:1px solid var(--garis);border-radius:16px;padding:18px;margin-bottom:16px}
+  h1{font-size:22px;margin:0 0 4px} h2{font-size:17px;margin:0 0 12px}
+  .redup{color:var(--redup);font-size:13px}
+  .baris{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:700px){.grid2{grid-template-columns:1fr}}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{text-align:left;color:var(--redup);font-weight:500;padding:8px;border-bottom:1px solid var(--garis)}
+  td{padding:9px 8px;border-bottom:1px solid #1c2540;vertical-align:top}
+  .chip{display:inline-block;font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid var(--garis)}
+  .chip.hijau{color:var(--hijau);border-color:#1e5a44}.chip.merah{color:var(--merah);border-color:#5a2630}
+  .chip.kuning{color:var(--kuning);border-color:#5a4a14}.chip.biru{color:var(--aksen);border-color:#155668}
+  .tab{display:flex;gap:6px;border-bottom:1px solid var(--garis);margin-bottom:16px;overflow-x:auto}
+  .tab button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--redup);padding:10px 14px;white-space:nowrap}
+  .tab button.on{color:var(--teks);border-bottom-color:var(--aksen)}
+  .statis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+  .statis div{background:var(--kartu2);border:1px solid var(--garis);border-radius:12px;padding:12px}
+  .statis b{display:block;font-size:24px;font-family:ui-monospace,Consolas,monospace}
+  .preset{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+  .preset button{padding:14px;text-align:left}
+  .preset button.on{border-color:var(--aksen);background:#0c2b36}
+  .preset b{display:block;font-size:16px}
+  .sakelar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #1c2540}
+  .tgl{position:relative;width:46px;height:26px;flex:none}
+  .tgl input{opacity:0;width:0;height:0}
+  .tgl span{position:absolute;inset:0;background:#2a3352;border-radius:99px;transition:.2s;cursor:pointer}
+  .tgl span:before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+  .tgl input:checked+span{background:var(--hijau)} .tgl input:checked+span:before{transform:translateX(20px)}
+  .tgl input:disabled+span{opacity:.5;cursor:not-allowed}
+  .soalItem{background:var(--kartu2);border:1px solid var(--garis);border-radius:12px;padding:12px;margin-bottom:10px}
+  .notif{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1b2440;border:1px solid var(--aksen);padding:10px 18px;border-radius:12px;z-index:99;display:none}
+  .tersembunyi{display:none!important}
+  code{background:var(--kartu2);padding:3px 7px;border-radius:6px;font-size:13px}
+  .titik{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="notif" id="notif"></div>
+<script>
+/* ===================== KONFIGURASI ===================== */
+const SB_URL = "https://hillwqfnoxqqyyulxijn.supabase.co";
+const SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhpbGx3cWZub3hxcXl5dWx4aWpuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3NTYwMTAsImV4cCI6MjExMzMzMjAxMH0.Pv5PCRfFBguuo08BU__ZpRgSBi0JBHoN7euY9td_jKY";
+// Alamat halaman ujian siswa (ubah sesuai hosting). Default: ujian.html di folder yang sama.
+let URL_UJIAN = "ujian.html";
+try{ if(/^https?:/.test(location.href)) URL_UJIAN = new URL("ujian.html", location.href).href; }catch{}
+
+const PESAN = {LOGIN_GAGAL:"Username atau kata sandi salah.",SESI_TIDAK_VALID:"Sesi berakhir, silakan masuk lagi.",
+  KHUSUS_ADMIN:"Hanya admin yang boleh melakukan ini.",AKSES_DITOLAK:"Akses ditolak.",BUKAN_MAPEL_ANDA:"Mapel ini bukan mapel Anda.",
+  SOAL_TERKUNCI_SUDAH_ADA_PESERTA:"Soal tidak bisa diubah karena sudah ada siswa yang mulai mengerjakan.",
+  SUDAH_ADA_PESERTA:"Ujian sudah punya peserta; hanya admin yang bisa menghapus.",ADMIN_SUDAH_ADA:"Admin sudah ada.",
+  PASSWORD_MIN_6:"Kata sandi minimal 6 karakter.",TIDAK_BISA_DIRI_SENDIRI:"Tidak bisa menonaktifkan akun sendiri."};
+
+/* ===================== UTIL ===================== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let token = null; try{ token = sessionStorage.getItem("ru_panel_token"); }catch{}
+let SAYA = null, halaman = "ujian", ujianKini = null, tabKini = "pengaturan", timerMonitor = null;
+
+async function rpc(fn,args={}){
+  const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`,{method:"POST",
+    headers:{apikey:SB_KEY,Authorization:`Bearer ${SB_KEY}`,"Content-Type":"application/json"},body:JSON.stringify(args)});
+  const t = await r.text(); let d; try{ d=JSON.parse(t) }catch{ d=t }
+  if(!r.ok){ const k=String(d&&d.message||d).replace(/^.*?([A-Z_]{5,}).*$/s,"$1");
+    if(k==="SESI_TIDAK_VALID"){ keluar(); }
+    throw new Error(PESAN[k]||("Gagal: "+(d&&d.message||k))); }
+  return d;
+}
+function notif(t){ const n=$("#notif"); n.textContent=t; n.style.display="block"; clearTimeout(n._t); n._t=setTimeout(()=>n.style.display="none",2600); }
+async function coba(fn){ try{ return await fn(); }catch(e){ notif(e.message); } }
+function menit(d){ d=Math.max(0,d|0); return `${String(Math.floor(d/60)).padStart(2,"0")}:${String(d%60).padStart(2,"0")}`; }
+const linkSiswa = kode => `${URL_UJIAN}?k=${kode}`;
+
+/* ===================== MASUK / SETUP ===================== */
+async function mulai(){
+  if(token){ try{ SAYA = await rpc("p_saya",{p_token:token}); return tampilApp(); }catch{ token=null; } }
+  const perluSetup = await rpc("p_perlu_setup").catch(()=>false);
+  $("#app").innerHTML = `<div class="isi" style="max-width:420px;margin-top:8vh"><div class="kartu">
+    <h1>${perluSetup?"Buat Akun Admin Pertama":"Panel Ruang Ujian"}</h1>
+    <div class="redup">${perluSetup?"Belum ada admin. Akun ini memegang kendali penuh, termasuk sakelar keamanan.":"Masuk sebagai admin atau guru."}</div>
+    <form id="fm">
+      ${perluSetup?`<label>Nama</label><input id="fNama" required>`:""}
+      <label>Username</label><input id="fUser" required autocomplete="username">
+      <label>Kata sandi</label><input id="fPw" type="password" required autocomplete="${perluSetup?"new-password":"current-password"}">
+      <button class="utama" style="width:100%;margin-top:16px">${perluSetup?"Buat Admin":"Masuk"}</button>
+    </form></div></div>`;
+  $("#fm").onsubmit = async e=>{ e.preventDefault(); await coba(async()=>{
+    if(perluSetup) await rpc("setup_admin",{p_username:$("#fUser").value,p_nama:$("#fNama").value,p_pw:$("#fPw").value});
+    const r = await rpc("masuk",{p_username:$("#fUser").value,p_sandi:$("#fPw").value});
+    token=r.token; try{ sessionStorage.setItem("ru_panel_token",token) }catch{}
+    SAYA = await rpc("p_saya",{p_token:token}); tampilApp(); }); };
+}
+async function keluar(){ if(token) rpc("p_keluar",{p_token:token}).catch(()=>{}); token=null; try{ sessionStorage.removeItem("ru_panel_token") }catch{} clearInterval(timerMonitor); mulai(); }
+
+/* ===================== KERANGKA ===================== */
+function tampilApp(){
+  const admin = SAYA.peran==="admin";
+  $("#app").innerHTML = `<div class="atas"><span class="logo">Ruang Ujian</span>
+    <nav>${[["ujian","Ujian"],["laporan","Laporan"],...(admin?[["siswa","Siswa"],["guru","Guru"],["mapel","Mapel"]]:[])].map(([k,n])=>`<button data-h="${k}" class="${halaman===k?"on":""}">${n}</button>`).join("")}</nav>
+    <span style="margin-left:auto" class="redup">${esc(SAYA.nama)} • ${admin?"Admin":"Guru"}</span><button class="kecil" id="btnKeluar">Keluar</button></div>
+    <div class="isi" id="isi"></div>`;
+  document.querySelectorAll("[data-h]").forEach(b=>b.onclick=()=>{ halaman=b.dataset.h; ujianKini=null; clearInterval(timerMonitor); tampilApp(); });
+  $("#btnKeluar").onclick = keluar;
+  ({ujian:()=>ujianKini?hlmUjian():hlmDaftarUjian(), laporan:hlmLaporan, siswa:()=>hlmAkun("siswa"), guru:()=>hlmAkun("guru"), mapel:hlmMapel})[halaman]();
+}
+
+/* ===================== DAFTAR UJIAN ===================== */
+async function hlmDaftarUjian(){
+  const d = await coba(()=>rpc("p_ujian_list",{p_token:token})) || [];
+  const aktif = d.filter(u=>u.aktif).length, kerja = d.reduce((a,u)=>a+u.mengerjakan,0);
+  $("#isi").innerHTML = `<div class="baris" style="justify-content:space-between;margin-bottom:14px"><div><h1>Daftar Ujian</h1><div class="redup">Buka satu ujian untuk mengatur soal, link kelas, keamanan, dan memantau siswa.</div></div>
+    <button class="utama" id="btnBaru">+ Buat Ujian</button></div>
+    <div class="statis"><div><span class="redup">Ujian</span><b>${d.length}</b></div><div><span class="redup">Aktif</span><b>${aktif}</b></div><div><span class="redup">Sedang mengerjakan</span><b>${kerja}</b></div></div>
+    <div class="kartu" style="overflow-x:auto"><table><tr><th>Ujian</th><th>Status</th><th>Keamanan</th><th>Soal</th><th>Link</th><th>Peserta</th><th></th></tr>
+    ${d.map(u=>`<tr><td><b>${esc(u.judul)}</b><div class="redup">${esc(u.mapel)} • ${u.durasi} menit</div></td>
+      <td><span class="chip ${u.aktif?"hijau":""}">${u.aktif?"Aktif":"Nonaktif"}</span></td>
+      <td><span class="chip biru">${esc(u.tingkat)}${u.diubah?" *":""}</span></td><td>${u.soal}</td><td>${u.link}</td>
+      <td>${u.peserta}${u.mengerjakan?` <span class="chip kuning">${u.mengerjakan} aktif</span>`:""}</td>
+      <td><button class="kecil" data-u="${u.id}">Kelola ›</button></td></tr>`).join("") || `<tr><td colspan="7" class="redup">Belum ada ujian.</td></tr>`}
+    </table></div>`;
+  document.querySelectorAll("[data-u]").forEach(b=>b.onclick=()=>{ ujianKini=b.dataset.u; tabKini="pengaturan"; hlmUjian(); });
+  $("#btnBaru").onclick = ()=>{ ujianKini="baru"; tabKini="pengaturan"; hlmUjian(); };
+}
+
+/* ===================== DETAIL UJIAN ===================== */
+let U = null;
+async function hlmUjian(){
+  clearInterval(timerMonitor);
+  if(ujianKini==="baru") U = {judul:"",mapel_id:SAYA.mapel[0]&&SAYA.mapel[0].id,durasi:60,tampil_nilai:false,acak:true,acak_opsi:true,pengumuman:"",soal:[],link:[],aktif:false};
+  else U = await coba(()=>rpc("p_ujian_detail",{p_token:token,p_ujian:ujianKini}));
+  if(!U) return;
+  const tabs = ujianKini==="baru" ? [["pengaturan","Pengaturan"]] :
+    [["pengaturan","Pengaturan"],["soal",`Soal (${U.soal.length})`],["link",`Link Kelas (${U.link.length})`],["keamanan","Keamanan"],["monitor","Monitor & Hasil"]];
+  $("#isi").innerHTML = `<button class="kecil" id="btnKembali">‹ Daftar ujian</button>
+    <div class="baris" style="justify-content:space-between;margin:12px 0"><div><h1>${esc(U.judul||"Ujian baru")}</h1>
+      ${ujianKini!=="baru"?`<span class="chip ${U.aktif?"hijau":""}">${U.aktif?"Aktif — siswa bisa masuk":"Nonaktif"}</span>`:""}</div>
+      ${ujianKini!=="baru"?`<div class="baris"><button class="${U.aktif?"bahaya":"utama"}" id="btnAktif">${U.aktif?"Tutup Ujian":"Buka Ujian"}</button>
+        <button class="bahaya kecil" id="btnHapus">Hapus</button></div>`:""}</div>
+    <div class="tab">${tabs.map(([k,n])=>`<button data-t="${k}" class="${tabKini===k?"on":""}">${n}</button>`).join("")}</div><div id="tabIsi"></div>`;
+  $("#btnKembali").onclick = ()=>{ ujianKini=null; tampilApp(); };
+  document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{ tabKini=b.dataset.t; hlmUjian(); });
+  if($("#btnAktif")) $("#btnAktif").onclick = ()=>coba(async()=>{
+    if(U.aktif && !confirm("Tutup ujian? Semua siswa yang masih mengerjakan akan langsung dinilai.")) return;
+    if(!U.aktif && !U.soal.length) return notif("Tambahkan soal dulu.");
+    await rpc("p_ujian_aktif",{p_token:token,p_ujian:ujianKini,p_aktif:!U.aktif}); hlmUjian(); });
+  if($("#btnHapus")) $("#btnHapus").onclick = ()=>coba(async()=>{
+    if(!confirm("Hapus ujian ini beserta soal, hasil, dan lognya? Tindakan ini tidak bisa dibatalkan.")) return;
+    await rpc("p_ujian_hapus",{p_token:token,p_ujian:ujianKini}); ujianKini=null; tampilApp(); });
+  ({pengaturan:tabPengaturan,soal:tabSoal,link:tabLink,keamanan:tabKeamanan,monitor:tabMonitor})[tabKini]();
+}
+
+function waktuLokal(v){ if(!v) return ""; const d=new Date(v); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,16); }
+function tabPengaturan(){
+  $("#tabIsi").innerHTML = `<div class="kartu"><div class="grid2">
+    <div><label>Judul ujian</label><input id="pJudul" value="${esc(U.judul)}"></div>
+    <div><label>Mata pelajaran</label><select id="pMapel">${SAYA.mapel.map(m=>`<option value="${m.id}" ${m.id==U.mapel_id?"selected":""}>${esc(m.nama)}</option>`).join("")}</select></div>
+    <div><label>Durasi (menit)</label><input id="pDurasi" type="number" min="1" max="240" value="${U.durasi}"></div>
+    <div><label>Pengumuman untuk siswa (opsional)</label><input id="pUmum" value="${esc(U.pengumuman)}" placeholder="mis. HP selain untuk ujian dikumpulkan"></div>
+    <div><label>Buka otomatis (opsional)</label><input id="pBuka" type="datetime-local" value="${waktuLokal(U.buka)}"></div>
+    <div><label>Tutup otomatis (opsional)</label><input id="pTutup" type="datetime-local" value="${waktuLokal(U.tutup)}"></div></div>
+    <div class="baris" style="margin-top:14px;gap:18px">
+      <label class="baris" style="color:var(--teks)"><input type="checkbox" id="pNilai" style="width:auto" ${U.tampil_nilai?"checked":""}> Tampilkan nilai ke siswa</label>
+      <label class="baris" style="color:var(--teks)"><input type="checkbox" id="pAcak" style="width:auto" ${U.acak?"checked":""}> Acak urutan soal</label>
+      <label class="baris" style="color:var(--teks)"><input type="checkbox" id="pAcakO" style="width:auto" ${U.acak_opsi?"checked":""}> Acak urutan opsi</label></div>
+    <button class="utama" id="pSimpan" style="margin-top:16px">${ujianKini==="baru"?"Buat Ujian":"Simpan Pengaturan"}</button></div>`;
+  $("#pSimpan").onclick = ()=>coba(async()=>{
+    if(!$("#pJudul").value.trim()) return notif("Judul wajib diisi.");
+    const iso = v=>v?new Date(v).toISOString():"";
+    const r = await rpc("p_ujian_simpan",{p_token:token,p:{id:ujianKini==="baru"?"":ujianKini,judul:$("#pJudul").value.trim(),mapel_id:+$("#pMapel").value,
+      durasi:+$("#pDurasi").value,pengumuman:$("#pUmum").value,tampil_nilai:$("#pNilai").checked,acak:$("#pAcak").checked,acak_opsi:$("#pAcakO").checked,
+      buka:iso($("#pBuka").value),tutup:iso($("#pTutup").value)}});
+    notif("Tersimpan"); if(ujianKini==="baru"){ ujianKini=r.id; tabKini="soal"; } hlmUjian(); });
+}
+
+/* ---------- Soal ---------- */
+let draf = [];
+function tabSoal(){
+  draf = JSON.parse(JSON.stringify(U.soal.map(s=>({tipe:s.tipe,teks:s.teks,opsi:s.opsi,kunci:s.kunci,bobot:s.bobot}))));
+  const terkunci = (U.link||[]).some(l=>l.peserta>0);
+  $("#tabIsi").innerHTML = `${terkunci?`<div class="kartu" style="border-color:#5a4a14;color:var(--kuning)">Sudah ada siswa yang mengerjakan — soal terkunci agar nilai tetap adil.</div>`:""}
+    <div class="kartu"><h2>Tempel soal cepat</h2><div class="redup">Format per soal: baris pertama teks soal, lalu opsi berawalan A. B. C. …; tandai kunci dengan * di depan opsi. Pisahkan soal dengan baris kosong.
+      Untuk benar-salah tulis opsi <code>*Benar</code> / <code>Salah</code>. Lebih dari satu * = PG kompleks.</div>
+      <textarea id="tempel" placeholder="Lapisan bumi paling luar disebut …&#10;A. Mantel&#10;*B. Kerak&#10;C. Inti luar"></textarea>
+      <button id="btnTempel" style="margin-top:10px">Tambahkan ke daftar</button></div>
+    <div id="daftarSoal"></div>
+    <div class="baris"><button id="btnTambahSoal">+ Soal kosong</button><button class="utama" id="btnSimpanSoal" ${terkunci?"disabled":""}>Simpan Semua Soal</button></div>`;
+  $("#btnTempel").onclick = ()=>{ const hasil = urai($("#tempel").value); if(!hasil.length) return notif("Format tidak terbaca.");
+    draf.push(...hasil); $("#tempel").value=""; gambarSoal(); notif(`${hasil.length} soal ditambahkan (belum disimpan)`); };
+  $("#btnTambahSoal").onclick = ()=>{ draf.push({tipe:"pg",teks:"",opsi:["","","",""],kunci:"",bobot:1}); gambarSoal(); };
+  $("#btnSimpanSoal").onclick = ()=>coba(async()=>{
+    const salah = draf.findIndex(s=>!s.teks.trim() || !s.opsi.filter(o=>o.trim()).length || (s.tipe==="pgk"?!(s.kunci||[]).length:!s.kunci));
+    if(salah>=0) return notif(`Soal ${salah+1} belum lengkap (teks, opsi, atau kunci).`);
+    draf.forEach(s=>s.opsi=s.opsi.filter(o=>o.trim()));
+    const r = await rpc("p_soal_simpan",{p_token:token,p_ujian:ujianKini,p_soal:draf}); notif(`${r.jumlah} soal tersimpan`); hlmUjian(); });
+  gambarSoal();
+}
+function urai(teks){
+  return teks.split(/\n\s*\n/).map(b=>b.trim()).filter(Boolean).map(b=>{
+    const baris=b.split("\n").map(x=>x.trim()).filter(Boolean); const tanya=[], opsi=[], kunci=[];
+    baris.forEach(l=>{ const m=l.match(/^(\*?)\s*([A-Ea-e])[.)]\s*(.+)$/) || l.match(/^(\*?)\s*()(Benar|Salah)$/i);
+      if(m && (opsi.length || tanya.length)){ const o=m[3].trim(); opsi.push(o); if(m[1]) kunci.push(o); } else tanya.push(l); });
+    const bs = opsi.length===2 && opsi.every(o=>/^(benar|salah)$/i.test(o));
+    const tipe = bs?"bs":(kunci.length>1?"pgk":"pg");
+    return {tipe,teks:tanya.join("\n"),opsi,kunci:tipe==="pgk"?kunci:(kunci[0]||""),bobot:1};
+  }).filter(s=>s.teks && s.opsi.length);
+}
+function gambarSoal(){
+  $("#daftarSoal").innerHTML = draf.map((s,i)=>`<div class="soalItem" data-i="${i}">
+    <div class="baris" style="justify-content:space-between"><b>Soal ${i+1}</b><div class="baris">
+      <select class="sTipe" style="width:auto">${[["pg","Pilihan ganda"],["pgk","PG kompleks"],["bs","Benar-Salah"]].map(([k,n])=>`<option value="${k}" ${s.tipe===k?"selected":""}>${n}</option>`).join("")}</select>
+      <input class="sBobot" type="number" min="0.5" step="0.5" value="${s.bobot}" style="width:80px" title="Bobot">
+      <button class="kecil bahaya sHapus">Hapus</button></div></div>
+    <textarea class="sTeks" style="margin-top:8px">${esc(s.teks)}</textarea>
+    ${(s.tipe==="bs"?["Benar","Salah"]:s.opsi).map((o,j)=>`<div class="baris" style="margin-top:6px">
+      <input type="${s.tipe==="pgk"?"checkbox":"radio"}" name="k${i}" class="sKunci" data-j="${j}" style="width:auto" title="Kunci"
+        ${(s.tipe==="pgk"?(s.kunci||[]).includes(o):s.kunci===o)&&o?"checked":""}>
+      <span class="redup" style="width:18px">${String.fromCharCode(65+j)}</span>
+      <input class="sOpsi" data-j="${j}" value="${esc(o)}" ${s.tipe==="bs"?"readonly":""} style="flex:1"></div>`).join("")}
+    ${s.tipe!=="bs"?`<button class="kecil sOpsiPlus" style="margin-top:8px">+ Opsi</button>`:""}</div>`).join("") || `<div class="kartu redup">Belum ada soal.</div>`;
+  document.querySelectorAll(".soalItem").forEach(el=>{ const i=+el.dataset.i, s=draf[i];
+    el.querySelector(".sTeks").oninput = e=>s.teks=e.target.value;
+    el.querySelector(".sBobot").oninput = e=>s.bobot=+e.target.value||1;
+    el.querySelector(".sTipe").onchange = e=>{ s.tipe=e.target.value; if(s.tipe==="bs"){ s.opsi=["Benar","Salah"]; s.kunci=""; } else s.kunci = s.tipe==="pgk"?[]:""; gambarSoal(); };
+    el.querySelector(".sHapus").onclick = ()=>{ draf.splice(i,1); gambarSoal(); };
+    el.querySelectorAll(".sOpsi").forEach(inp=>inp.oninput=e=>{ const j=+inp.dataset.j, lama=s.opsi[j]; s.opsi[j]=e.target.value;
+      if(s.tipe==="pgk") s.kunci=(s.kunci||[]).map(k=>k===lama?e.target.value:k); else if(s.kunci===lama) s.kunci=e.target.value; });
+    el.querySelectorAll(".sKunci").forEach(k=>k.onchange=()=>{ const o=(s.tipe==="bs"?["Benar","Salah"]:s.opsi)[+k.dataset.j];
+      if(s.tipe==="pgk"){ s.kunci=s.kunci||[]; s.kunci = k.checked?[...s.kunci,o]:s.kunci.filter(x=>x!==o); } else s.kunci=o; });
+    const plus=el.querySelector(".sOpsiPlus"); if(plus) plus.onclick=()=>{ s.opsi.push(""); gambarSoal(); };
+  });
+}
+
+/* ---------- Link kelas ---------- */
+async function tabLink(){
+  const kelas = await coba(()=>rpc("p_kelas_list",{p_token:token})) || [];
+  const ada = new Set(U.link.map(l=>l.kelas));
+  $("#tabIsi").innerHTML = `<div class="kartu"><h2>Buat link per kelas</h2><div class="redup">Hanya siswa yang terdaftar di kelas itu yang bisa masuk lewat link-nya.</div>
+    <div class="baris" style="margin-top:12px">${kelas.map(k=>`<label class="baris" style="color:var(--teks);margin:0 10px 0 0"><input type="checkbox" class="cKelas" value="${esc(k)}" style="width:auto" ${ada.has(k)?"disabled checked":""}> ${esc(k)}</label>`).join("") || `<span class="redup">Belum ada siswa. Tambahkan di menu Siswa.</span>`}</div>
+    <button class="utama" id="btnLink" style="margin-top:12px">Buat Link Terpilih</button></div>
+    <div class="kartu" style="overflow-x:auto"><table><tr><th>Kelas</th><th>Link siswa</th><th>Peserta</th><th></th></tr>
+    ${U.link.map(l=>`<tr><td><b>${esc(l.kelas)}</b></td><td><code>${esc(linkSiswa(l.kode))}</code></td><td>${l.peserta}</td>
+      <td class="baris"><button class="kecil" data-salin="${esc(linkSiswa(l.kode))}">Salin</button><button class="kecil bahaya" data-hapus="${l.kode}">Hapus</button></td></tr>`).join("") || `<tr><td colspan="4" class="redup">Belum ada link.</td></tr>`}</table></div>`;
+  $("#btnLink").onclick = ()=>coba(async()=>{ const pilih=[...document.querySelectorAll(".cKelas:checked:not(:disabled)")].map(c=>c.value);
+    if(!pilih.length) return notif("Pilih kelas dulu."); await rpc("p_link_buat",{p_token:token,p_ujian:ujianKini,p_kelas:pilih}); hlmUjian(); });
+  document.querySelectorAll("[data-salin]").forEach(b=>b.onclick=()=>{ navigator.clipboard.writeText(b.dataset.salin).then(()=>notif("Link disalin")); });
+  document.querySelectorAll("[data-hapus]").forEach(b=>b.onclick=()=>coba(async()=>{ if(!confirm("Hapus link ini? Siswa kelas itu tidak bisa masuk lagi lewat link ini.")) return;
+    await rpc("p_link_hapus",{p_token:token,p_kode:b.dataset.hapus}); hlmUjian(); }));
+}
+
+/* ---------- Keamanan ---------- */
+function tabKeamanan(){
+  const K = U.keamanan_panel, admin = K.bisa_ubah;
+  const P = {ringan:["Ringan","Layar penuh, keluar tab, watermark, acak. Cocok untuk ulangan harian."],
+             sedang:["Sedang","+ blokir salin-tempel, gestur HP, kunci perangkat, ganti IP, keluarkan otomatis."],
+             ketat:["Ketat","+ side panel AI/DevTools, ekstensi, VM/remote, sensor pola waktu. Uji dulu di perangkat sekolah."]};
+  $("#tabIsi").innerHTML = `<div class="kartu"><h2>Tingkat keamanan</h2>
+    ${admin?"":`<div class="redup" style="margin-bottom:10px">Hanya admin yang bisa mengubah pengaturan ini.</div>`}
+    <div class="preset">${Object.entries(P).map(([k,[n,d]])=>`<button data-p="${k}" class="${K.tingkat===k?"on":""}" ${admin?"":"disabled"}><b>${n}</b><span class="redup">${d}</span></button>`).join("")}</div>
+    ${K.diubah?`<div class="chip kuning">Sebagian sakelar diubah manual dari preset ${esc(K.tingkat)}. Klik preset untuk kembali ke bawaan.</div>`:""}
+    <div class="baris" style="margin-top:14px"><span>Batas pelanggaran sebelum dikeluarkan:</span>
+      <input id="kMaks" type="number" min="1" max="20" value="${K.maks_pelanggaran}" style="width:90px" ${admin?"":"disabled"}>
+      ${admin?`<button class="kecil" id="btnMaks">Simpan</button>`:""}</div></div>
+    <div class="kartu"><h2>Sakelar per sensor</h2><div class="redup">Jika satu sensor bermasalah (mis. salah deteksi), matikan sakelarnya saja. Sensor yang OFF tidak dipasang di perangkat siswa dan diabaikan server. Berlaku untuk siswa yang mulai/muat ulang setelah perubahan.</div>
+    ${K.sensor.map(s=>`<div class="sakelar"><div><b>${esc(s.nama)}</b><div class="redup">${esc(s.keterangan)} · bawaan: ${["ringan","sedang","ketat"].filter(t=>s[t]).join("/")||"mati"}</div></div>
+      <label class="tgl"><input type="checkbox" data-s="${s.kode}" ${s.aktif?"checked":""} ${admin?"":"disabled"}><span></span></label></div>`).join("")}</div>`;
+  if(!admin) return;
+  document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>coba(async()=>{ U.keamanan_panel = await rpc("atur_keamanan",{p_token:token,p_ujian:ujianKini,p_tingkat:b.dataset.p}); notif("Preset "+b.dataset.p+" diterapkan"); tabKeamanan(); }));
+  document.querySelectorAll("[data-s]").forEach(c=>c.onchange=()=>coba(async()=>{ U.keamanan_panel = await rpc("atur_keamanan",{p_token:token,p_ujian:ujianKini,p_sensor:c.dataset.s,p_aktif:c.checked}); notif(`${c.checked?"ON":"OFF"} — tersimpan`); tabKeamanan(); }));
+  $("#btnMaks").onclick = ()=>coba(async()=>{ U.keamanan_panel = await rpc("atur_keamanan",{p_token:token,p_ujian:ujianKini,p_maks:+$("#kMaks").value}); notif("Batas tersimpan"); });
+}
+
+/* ---------- Monitor ---------- */
+let filterKelas = "", urutMon = "kelas";
+const NAMA_SENSOR = {layar_penuh:"Keluar layar penuh",keluar_tab:"Keluar tab",salin_tempel:"Salin/tempel",gestur_hp:"Gestur HP",devtools:"Side panel/DevTools",
+  ekstensi:"Ekstensi",vm_remote:"VM/remote",pola_waktu:"Pola waktu",reset_admin:"Reset admin",ganti_ip:"Ganti IP"};
+async function tabMonitor(){
+  const M = await coba(()=>rpc("p_monitor",{p_token:token,p_ujian:ujianKini})); if(!M) return;
+  const P = M.peserta.filter(p=>!filterKelas||p.kelas===filterKelas);
+  if(urutMon==="nilai") P.sort((a,b)=>(b.nilai??-1)-(a.nilai??-1)); if(urutMon==="pel") P.sort((a,b)=>b.pelanggaran-a.pelanggaran);
+  const hitung = s=>M.peserta.filter(p=>p.status===s).length, nilai=M.peserta.filter(p=>p.nilai!=null).map(p=>+p.nilai);
+  const kelasAda=[...new Set(M.peserta.map(p=>p.kelas))];
+  $("#tabIsi").innerHTML = `<div class="statis"><div><span class="redup">Peserta</span><b>${M.peserta.length}</b></div>
+    <div><span class="redup">Mengerjakan</span><b style="color:var(--aksen)">${hitung("mengerjakan")}</b></div><div><span class="redup">Selesai</span><b>${hitung("selesai")}</b></div>
+    <div><span class="redup">Dikeluarkan</span><b style="color:var(--merah)">${hitung("dikeluarkan")}</b></div>
+    <div><span class="redup">Rata-rata</span><b>${nilai.length?(nilai.reduce((a,b)=>a+b,0)/nilai.length).toFixed(1):"-"}</b></div></div>
+    <div class="kartu"><div class="baris" style="justify-content:space-between;margin-bottom:10px">
+      <div class="baris"><select id="mKelas" style="width:auto"><option value="">Semua kelas</option>${kelasAda.map(k=>`<option ${k===filterKelas?"selected":""}>${esc(k)}</option>`).join("")}</select>
+      <select id="mUrut" style="width:auto"><option value="kelas">Urut nama</option><option value="nilai" ${urutMon==="nilai"?"selected":""}>Nilai tertinggi</option><option value="pel" ${urutMon==="pel"?"selected":""}>Pelanggaran terbanyak</option></select></div>
+      <div class="baris"><span class="redup">Diperbarui tiap 5 detik</span><button class="kecil" id="btnCsv">Unduh CSV</button></div></div>
+    <div style="overflow-x:auto"><table><tr><th>Siswa</th><th>Status</th><th>Terjawab</th><th>Pelanggaran</th><th>Waktu</th><th>Nilai</th><th>Aksi</th></tr>
+    ${P.map(p=>`<tr><td><span class="titik" style="background:${p.status==="mengerjakan"?(p.online?"var(--hijau)":"var(--redup)"):"transparent"}"></span><b>${esc(p.nama)}</b><div class="redup">${esc(p.nis)} • ${esc(p.kelas)}</div></td>
+      <td><span class="chip ${p.status==="mengerjakan"?"biru":p.status==="dikeluarkan"?"merah":"hijau"}">${p.status}</span>${p.ditahan?` <span class="chip kuning" title="Nilai ditahan karena sensor pola waktu">ditahan</span>`:""}</td>
+      <td>${p.terjawab}/${M.jumlah_soal}</td>
+      <td><span class="chip ${p.pelanggaran?"merah":""}">${p.pelanggaran}/${M.maks}</span><div class="redup">${p.log.map(l=>esc(NAMA_SENSOR[l.sensor]||l.sensor)).slice(0,3).join(", ")}</div></td>
+      <td>${p.status==="mengerjakan"?"sisa "+menit(p.sisa_detik):menit(p.durasi_detik)}</td><td><b>${p.nilai??"-"}</b></td>
+      <td><div class="baris" style="gap:5px">
+        ${p.status==="mengerjakan"?`<button class="kecil" data-a="waktu" data-h="${p.hasil_id}">+5 mnt</button>`:""}
+        <button class="kecil" data-a="login" data-h="${p.hasil_id}" title="Izinkan pindah perangkat">Reset Login</button>
+        ${M.admin&&p.pelanggaran?`<button class="kecil" data-a="pel" data-h="${p.hasil_id}">Reset Pelanggaran</button>`:""}
+        ${M.admin&&p.ditahan?`<button class="kecil" data-a="terbit" data-h="${p.hasil_id}">Terbitkan Nilai</button>`:""}
+        ${M.admin&&p.status!=="mengerjakan"?`<button class="kecil bahaya" data-a="hapus" data-h="${p.hasil_id}">Ujian Ulang</button>`:""}
+      </div></td></tr>`).join("") || `<tr><td colspan="7" class="redup">Belum ada siswa yang masuk.</td></tr>`}</table></div></div>`;
+  $("#mKelas").onchange = e=>{ filterKelas=e.target.value; tabMonitor(); };
+  $("#mUrut").onchange = e=>{ urutMon=e.target.value; tabMonitor(); };
+  $("#btnCsv").onclick = ()=>{ const rows=[["Nama","NIS","Kelas","Status","Terjawab","Pelanggaran","Nilai"],...M.peserta.map(p=>[p.nama,p.nis,p.kelas,p.status,p.terjawab,p.pelanggaran,p.nilai??""])];
+    const csv=rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n");
+    const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv"})); a.download=`nilai-${(U.judul||"ujian").replace(/[^\w]+/g,"-")}.csv`; a.click(); };
+  const AKSI = {waktu:["p_tambah_waktu",{p_menit:5},null],login:["reset_login",{},null],pel:["reset_pelanggaran",{},"Reset pelanggaran siswa ini ke 0? Log tetap tersimpan."],
+    terbit:["p_terbitkan_nilai",{},"Terbitkan nilai yang ditahan?"],hapus:["p_hapus_nilai",{},"Hapus nilai & jawaban siswa ini agar bisa ujian ulang dari awal?"]};
+  document.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>coba(async()=>{ const [fn,ext,tanya]=AKSI[b.dataset.a]; if(tanya && !confirm(tanya)) return;
+    await rpc(fn,{p_token:token,p_hasil:b.dataset.h,...ext}); notif("Berhasil"); tabMonitor(); }));
+  clearInterval(timerMonitor); timerMonitor = setInterval(()=>{ if(tabKini==="monitor" && !document.hidden) tabMonitor(); },5000);
+}
+
+/* ===================== AKUN (ADMIN) ===================== */
+async function hlmAkun(peran){
+  const d = await coba(()=>rpc("p_akun_list",{p_token:token,p_peran:peran})) || [];
+  const siswa = peran==="siswa";
+  $("#isi").innerHTML = `<h1>${siswa?"Siswa":"Guru"}</h1><div class="redup" style="margin-bottom:14px">${siswa?`${d.length} siswa di ${new Set(d.map(x=>x.kelas)).size} kelas. Siswa masuk ujian dengan NIS + kata sandi.`:`${d.length} guru. Guru hanya mengelola ujian mapelnya.`}</div>
+    <div class="kartu"><h2>Tambah / perbarui banyak sekaligus</h2>
+      <div class="redup">Tempel dari Excel (pisah tab) atau koma, satu ${siswa?"siswa":"guru"} per baris. Kolom: ${siswa?"<code>Kelas, NIS, Nama, Kata sandi</code>":"<code>Username, Nama, Kata sandi, Mapel (pisah ;)</code>"}.
+      ${siswa?"Kata sandi boleh dikosongkan untuk siswa lama (tidak diubah).":"Mapel harus sudah ada di menu Mapel."}</div>
+      <textarea id="aTempel" placeholder="${siswa?"X-A\t12089\tAgus Saputra\tsandi123":"bu.rina\tRina, S.Pd\tsandi123\tGeografi;Sosiologi"}"></textarea>
+      <button class="utama" id="btnImpor" style="margin-top:10px">Simpan</button></div>
+    <div class="kartu" style="overflow-x:auto"><input id="aCari" placeholder="Cari nama, NIS, kelas…" style="margin-bottom:10px">
+      <table id="tAkun"></table></div>`;
+  const mapelNama = Object.fromEntries(SAYA.mapel.map(m=>[m.id,m.nama])), mapelId = Object.fromEntries(SAYA.mapel.map(m=>[m.nama.toLowerCase(),m.id]));
+  const gambar = ()=>{ const q=$("#aCari").value.toLowerCase();
+    $("#tAkun").innerHTML = `<tr>${siswa?"<th>Kelas</th><th>NIS</th>":"<th>Username</th>"}<th>Nama</th>${siswa?"":"<th>Mapel</th>"}<th>Status</th><th></th></tr>` +
+      d.filter(a=>[a.nama,a.nis,a.kelas,a.username].join(" ").toLowerCase().includes(q)).map(a=>`<tr>
+        ${siswa?`<td>${esc(a.kelas)}</td><td>${esc(a.nis)}</td>`:`<td>${esc(a.username)}</td>`}<td>${esc(a.nama)}</td>
+        ${siswa?"":`<td>${a.mapel.map(id=>esc(mapelNama[id]||id)).join(", ")||'<span class="redup">-</span>'}</td>`}
+        <td><span class="chip ${a.aktif?"hijau":"merah"}">${a.aktif?"aktif":"nonaktif"}</span></td>
+        <td><button class="kecil" data-id="${a.id}" data-akt="${a.aktif}">${a.aktif?"Nonaktifkan":"Aktifkan"}</button></td></tr>`).join("");
+    document.querySelectorAll("[data-id]").forEach(b=>b.onclick=()=>coba(async()=>{ await rpc("p_akun_nonaktif",{p_token:token,p_id:b.dataset.id,p_aktif:b.dataset.akt!=="true"}); hlmAkun(peran); }));
+  };
+  $("#aCari").oninput = gambar; gambar();
+  $("#btnImpor").onclick = ()=>coba(async()=>{
+    const baris = $("#aTempel").value.split("\n").map(l=>l.split(l.includes("\t")?"\t":",").map(x=>x.trim())).filter(r=>r.length>=3 && r[0]);
+    const data = baris.map(r=>siswa ? {peran:"siswa",kelas:r[0],nis:r[1],nama:r[2],sandi:r[3]||""}
+      : {peran:"guru",username:r[0],nama:r[1],sandi:r[2]||"",mapel:(r[3]||"").split(";").map(x=>mapelId[x.trim().toLowerCase()]).filter(Boolean)});
+    if(!data.length) return notif("Tidak ada baris yang terbaca.");
+    const r = await rpc("p_akun_simpan",{p_token:token,p_baris:data}); notif(`${r.disimpan} akun disimpan`); hlmAkun(peran); });
+}
+
+/* ===================== LAPORAN ===================== */
+let tabLap = "rekap";
+function unduhCsv(nama, rows){
+  const csv = rows.map(r=>r.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(",")).join("\n");
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv"})); a.download=nama+".csv"; a.click();
+}
+async function hlmLaporan(){
+  $("#isi").innerHTML = `<h1>Laporan</h1><div class="tab">${[["rekap","Rekap Nilai"],["riwayat","Riwayat Pelanggaran"],["log","Log Anomali"]]
+    .map(([k,n])=>`<button data-l="${k}" class="${tabLap===k?"on":""}">${n}</button>`).join("")}</div><div id="lapIsi"></div>`;
+  document.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{ tabLap=b.dataset.l; hlmLaporan(); });
+  ({rekap:lapRekap,riwayat:lapRiwayat,log:lapLog})[tabLap]();
+}
+async function lapRekap(){
+  const daftar = await coba(()=>rpc("p_ujian_list",{p_token:token})) || [];
+  const kelas = await coba(()=>rpc("p_kelas_list",{p_token:token})) || [];
+  $("#lapIsi").innerHTML = `<div class="kartu"><div class="redup">Pilih ujian yang masuk rekap (bisa lintas mapel), lalu tampilkan.</div>
+    <div style="max-height:220px;overflow:auto;margin:10px 0">${daftar.map(u=>`<label class="baris" style="color:var(--teks);margin:6px 0"><input type="checkbox" class="rU" value="${u.id}" style="width:auto"> ${esc(u.judul)} <span class="redup">— ${esc(u.mapel)} • ${u.peserta} peserta</span></label>`).join("")||'<span class="redup">Belum ada ujian.</span>'}</div>
+    <div class="baris"><select id="rKelas" style="width:auto"><option value="">Semua kelas (yang ikut)</option>${kelas.map(k=>`<option>${esc(k)}</option>`).join("")}</select>
+    <button class="kecil" id="rSemua">Pilih semua</button><button class="utama" id="rTampil">Tampilkan Rekap</button></div></div><div id="rHasil"></div>`;
+  $("#rSemua").onclick = ()=>document.querySelectorAll(".rU").forEach(c=>c.checked=true);
+  $("#rTampil").onclick = ()=>coba(async()=>{
+    const ids=[...document.querySelectorAll(".rU:checked")].map(c=>c.value); if(!ids.length) return notif("Pilih minimal satu ujian.");
+    const R = await rpc("p_rekap",{p_token:token,p_ujian:ids,p_kelas:$("#rKelas").value||null});
+    const sel = (s,u)=>{ const n=s.nilai[u.id]; if(!n) return {t:"-",c:"redup"}; if(n.status==="dikeluarkan") return {t:(n.nilai??"-")+" ✕",c:"merah"};
+      if(n.status==="mengerjakan") return {t:"…",c:"biru"}; return {t:(n.nilai??"-")+(n.ditahan?" ⏸":""),c:n.ditahan?"kuning":""}; };
+    const rata = s=>{ const v=R.ujian.map(u=>s.nilai[u.id]&&s.nilai[u.id].nilai).filter(x=>x!=null).map(Number); return v.length?(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1):"-"; };
+    $("#rHasil").innerHTML = `<div class="kartu" style="overflow-x:auto"><div class="baris" style="justify-content:space-between;margin-bottom:8px">
+      <span class="redup">${R.siswa.length} siswa • ✕ dikeluarkan • ⏸ nilai ditahan • - belum ikut</span><button class="kecil" id="rCsv">Unduh CSV</button></div>
+      <table><tr><th>Kelas</th><th>NIS</th><th>Nama</th>${R.ujian.map(u=>`<th title="${esc(u.mapel)}">${esc(u.judul)}</th>`).join("")}<th>Rata-rata</th></tr>
+      ${R.siswa.map(s=>`<tr><td>${esc(s.kelas)}</td><td>${esc(s.nis)}</td><td>${esc(s.nama)}</td>${R.ujian.map(u=>{const x=sel(s,u);return `<td><span class="${x.c?"chip "+x.c:""}">${esc(x.t)}</span></td>`}).join("")}<td><b>${rata(s)}</b></td></tr>`).join("")}</table></div>`;
+    $("#rCsv").onclick = ()=>unduhCsv("rekap-nilai",[["Kelas","NIS","Nama",...R.ujian.map(u=>`${u.mapel} - ${u.judul}`),"Rata-rata"],
+      ...R.siswa.map(s=>[s.kelas,s.nis,s.nama,...R.ujian.map(u=>s.nilai[u.id]?(s.nilai[u.id].nilai??""):""),rata(s)])]);
+  });
+}
+async function lapRiwayat(){
+  const d = await coba(()=>rpc("p_riwayat",{p_token:token})) || [];
+  const keras = d.filter(s=>s.dikeluarkan>=1||s.reset>=2).length;
+  $("#lapIsi").innerHTML = `${keras?`<div class="kartu" style="border-color:#5a2630;color:var(--merah)">${keras} siswa pernah dikeluarkan atau di-reset berulang — awasi pada ujian berikutnya.</div>`:""}
+    <div class="kartu" style="overflow-x:auto"><div class="baris" style="justify-content:space-between;margin-bottom:8px"><input id="hCari" placeholder="Cari nama, NIS, kelas…" style="max-width:320px"><button class="kecil" id="hCsv">Unduh CSV</button></div>
+    <table id="hTabel"></table></div>`;
+  const gambar = ()=>{ const q=$("#hCari").value.toLowerCase();
+    $("#hTabel").innerHTML = `<tr><th>Siswa</th><th>Pelanggaran</th><th>Dikeluarkan</th><th>Direset</th><th>Nilai ditahan</th><th>Ujian</th><th>Jenis terbanyak</th><th>Terakhir</th></tr>` +
+      d.filter(s=>[s.nama,s.nis,s.kelas].join(" ").toLowerCase().includes(q)).map(s=>{ const top=Object.entries(s.sensor).sort((a,b)=>b[1]-a[1]).slice(0,2).map(([k,v])=>`${NAMA_SENSOR[k]||k} (${v})`).join(", ");
+        return `<tr><td><b>${esc(s.nama)}</b><div class="redup">${esc(s.nis)} • ${esc(s.kelas)}</div>${s.dikeluarkan>=1||s.reset>=2?' <span class="chip merah">peringatan keras</span>':""}</td>
+          <td>${s.pelanggaran}</td><td>${s.dikeluarkan}x</td><td>${s.reset}x</td><td>${s.ditahan}</td><td>${s.ujian}</td><td class="redup">${esc(top)||"-"}</td>
+          <td class="redup">${s.terakhir?new Date(s.terakhir).toLocaleString("id-ID"):"-"}</td></tr>`; }).join("") || `<tr><td colspan="8" class="redup">Belum ada pelanggaran tercatat.</td></tr>`; };
+  $("#hCari").oninput = gambar; gambar();
+  $("#hCsv").onclick = ()=>unduhCsv("riwayat-pelanggaran",[["Nama","NIS","Kelas","Pelanggaran","Dikeluarkan","Direset","Nilai ditahan","Jumlah ujian"],...d.map(s=>[s.nama,s.nis,s.kelas,s.pelanggaran,s.dikeluarkan,s.reset,s.ditahan,s.ujian])]);
+}
+async function lapLog(){
+  const daftar = await coba(()=>rpc("p_ujian_list",{p_token:token})) || [];
+  const kelas = await coba(()=>rpc("p_kelas_list",{p_token:token})) || [];
+  $("#lapIsi").innerHTML = `<div class="kartu"><div class="baris">
+      <select id="gUjian" style="width:auto"><option value="">Semua ujian</option>${daftar.map(u=>`<option value="${u.id}">${esc(u.judul)}</option>`).join("")}</select>
+      <select id="gKelas" style="width:auto"><option value="">Semua kelas</option>${kelas.map(k=>`<option>${esc(k)}</option>`).join("")}</select>
+      <select id="gSensor" style="width:auto"><option value="">Semua sensor</option>${Object.entries(NAMA_SENSOR).map(([k,n])=>`<option value="${k}">${n}</option>`).join("")}</select>
+      <input id="gDari" type="date" style="width:auto" title="Sejak tanggal"><button class="utama" id="gTampil">Tampilkan</button><button class="kecil" id="gCsv">Unduh CSV</button></div>
+    <div class="redup" style="margin-top:8px">Log tidak bisa diubah atau dihapus. Maksimal 500 baris terbaru per tampilan.</div></div>
+    <div class="kartu" style="overflow-x:auto"><div class="statis" id="gRingkas"></div><table id="gTabel"></table></div>`;
+  let L = [];
+  const muat = ()=>coba(async()=>{
+    L = await rpc("p_log",{p_token:token,p_ujian:$("#gUjian").value||null,p_kelas:$("#gKelas").value||null,p_sensor:$("#gSensor").value||null,p_dari:$("#gDari").value||null});
+    const per = {}; L.forEach(l=>{ if(l.dihitung) per[l.sensor]=(per[l.sensor]||0)+1; });
+    $("#gRingkas").innerHTML = Object.entries(per).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div><span class="redup">${esc(NAMA_SENSOR[k]||k)}</span><b>${v}</b></div>`).join("") || `<div><span class="redup">Pelanggaran</span><b>0</b></div>`;
+    $("#gTabel").innerHTML = `<tr><th>Waktu</th><th>Siswa</th><th>Ujian</th><th>Sensor</th><th>Dihitung</th><th>Detail</th></tr>` + L.map(l=>`<tr>
+      <td class="redup">${new Date(l.waktu).toLocaleString("id-ID")}</td><td><b>${esc(l.nama)}</b><div class="redup">${esc(l.nis)} • ${esc(l.kelas)}</div></td><td>${esc(l.ujian)}</td>
+      <td><span class="chip ${l.dihitung?"merah":""}">${esc(NAMA_SENSOR[l.sensor]||l.sensor)}</span></td><td>${l.dihitung?"ya":"tidak"}</td>
+      <td class="redup"><code>${esc(JSON.stringify(l.detail))}</code></td></tr>`).join("") || `<tr><td colspan="6" class="redup">Tidak ada catatan.</td></tr>`;
+  });
+  $("#gTampil").onclick = muat;
+  $("#gCsv").onclick = ()=>unduhCsv("log-anomali",[["Waktu","Nama","NIS","Kelas","Ujian","Sensor","Dihitung","Detail"],...L.map(l=>[new Date(l.waktu).toLocaleString("id-ID"),l.nama,l.nis,l.kelas,l.ujian,NAMA_SENSOR[l.sensor]||l.sensor,l.dihitung?"ya":"tidak",JSON.stringify(l.detail)])]);
+  muat();
+}
+
+/* ===================== MAPEL (ADMIN) ===================== */
+function hlmMapel(){
+  $("#isi").innerHTML = `<h1>Mata Pelajaran</h1><div class="kartu"><div class="baris"><input id="mNama" placeholder="mis. Geografi" style="flex:1"><button class="utama" id="btnMapel">Tambah</button></div>
+    <div style="margin-top:14px">${SAYA.mapel.map(m=>`<span class="chip" style="margin:4px">${esc(m.nama)}</span>`).join("")||'<span class="redup">Belum ada mapel.</span>'}</div></div>`;
+  $("#btnMapel").onclick = ()=>coba(async()=>{ if(!$("#mNama").value.trim()) return; await rpc("p_mapel_simpan",{p_token:token,p_nama:$("#mNama").value});
+    SAYA = await rpc("p_saya",{p_token:token}); notif("Mapel ditambahkan"); hlmMapel(); });
+}
+
+mulai();
+</script>
+</body>
+</html>
