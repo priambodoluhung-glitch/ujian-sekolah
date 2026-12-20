@@ -18,7 +18,7 @@ async function ai(body){
   const r=await fetch(`${SB_URL}/functions/v1/ai-soal`,{method:"POST",headers:{apikey:SB_KEY,Authorization:`Bearer ${SB_KEY}`,"Content-Type":"application/json"},body:JSON.stringify({token,...body})});
   const d=await r.json().catch(()=>({error:"GAGAL"}));
   if(!r.ok||d.error){
-    const m={AI_BELUM_AKTIF:"Fitur AI belum aktif: kunci OpenAI belum disimpan di Supabase.",KUOTA_AI_HABIS:"Kuota AI hari ini habis. Coba lagi besok.",SESI_TIDAK_VALID:"Sesi berakhir, silakan masuk lagi.",OPENAI_GAGAL:"OpenAI menolak permintaan: "+(d.detail||"")};
+    const m={AI_BELUM_AKTIF:"Fitur AI belum aktif: kunci OpenAI belum disimpan di Supabase.",KUOTA_AI_HABIS:"Kuota hari ini sudah terpakai (Buat Soal AI: 1x per hari per guru). Coba lagi besok.",SESI_TIDAK_VALID:"Sesi berakhir, silakan masuk lagi.",OPENAI_GAGAL:"OpenAI menolak permintaan: "+(d.detail||"")};
     throw new Error(m[d.error]||"AI gagal: "+(d.detail||d.error||r.status));
   }
   return d;
@@ -57,16 +57,16 @@ hlmBank=async function(){
 
 function buatAI(){
   const mp=(SAYA.mapel.find(m=>m.id==bankMapel)||{}).nama||"";
-  const {el,tutup}=modal("✨ Buat Soal dengan AI",`<div class="redup">AI membuat draf soal lengkap dengan kunci & pembahasan. <b>Periksa dulu</b> sebelum disimpan — AI bisa keliru.</div>
+  const {el,tutup}=modal("✨ Buat Soal dengan AI",`<div class="redup">AI membuat draf soal lengkap dengan kunci & pembahasan. <b>Periksa dulu</b> sebelum disimpan — AI bisa keliru.<br><b style="color:var(--kuning)">Kuota guru: 1x per hari, maksimal 20 soal sekali buat — manfaatkan sekaligus.</b></div>
     <label>Topik / materi (boleh tempel ringkasan materi atau tujuan pembelajaran)</label><textarea id="aTopik" rows="4" placeholder="mis. Hukum Newton tentang gerak; atau tempel paragraf materi"></textarea>
-    <div class="grid2"><div><label>Jumlah soal</label><input id="aJml" type="number" min="1" max="20" value="5"></div>
+    <div class="grid2"><div><label>Jumlah soal</label><input id="aJml" type="number" min="1" max="20" value="20"></div>
     <div><label>Jenis</label><select id="aTipe"><option value="pg">Pilihan Ganda</option><option value="pgk">PG Kompleks</option><option value="bs">Benar/Salah</option><option value="campuran (pg, pgk, dan bs)">Campuran</option></select></div>
     <div><label>Tingkat</label><select id="aTkt"><option>mudah</option><option selected>sedang</option><option value="sulit (HOTS, analisis dan penalaran)">sulit (HOTS)</option></select></div></div>
     ${inputBab("","")}
     <div class="baris" style="margin-top:14px"><button class="utama aiBtn" id="aGo">✨ Buat</button><span class="redup" id="aInfo"></span></div><div id="aHasil" style="margin-top:12px"></div>`,780);
   let hasil=[];
   el.querySelector("#aGo").onclick=async()=>{ const topik=el.querySelector("#aTopik").value.trim(); if(!topik) return notif("Isi topiknya dulu.");
-    const g=el.querySelector("#aGo"); g.disabled=true; el.querySelector("#aInfo").textContent="AI sedang menyusun soal (±10–30 detik)…";
+    const g=el.querySelector("#aGo"); g.disabled=true; el.querySelector("#aInfo").textContent="AI sedang menyusun soal (±30–90 detik untuk 20 soal)…";
     try{ const r=await ai({mode:"soal",topik,mapel:mp,jumlah:+el.querySelector("#aJml").value,tipe:el.querySelector("#aTipe").value,tingkat:el.querySelector("#aTkt").value});
       hasil=(r.soal||[]).map(s=>{ const tipe=["pg","pgk","bs"].includes(s.tipe)?s.tipe:"pg"; const opsi=tipe==="bs"?["Benar","Salah"]:(s.opsi||[]).map(String);
         let kunci=tipe==="pgk"?[].concat(s.kunci||[]).filter(k=>opsi.includes(k)):(opsi.includes(s.kunci)?s.kunci:""); if(tipe==="bs") kunci=/^b/i.test(String(s.kunci))?"Benar":"Salah";
