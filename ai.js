@@ -36,7 +36,13 @@ pasangKolom=function(ta){
   papan.innerHTML=SIMBOL.map(([g,l])=>`<div class="grp">${g}</div>`+l.map(([t,x],i)=>`<button type="button" data-l="${esc(x)}">${esc(t)}</button>`).join("")).join("")+
     `<div class="redup" style="margin-top:6px">Klik simbol → rumus masuk di posisi kursor. Ganti huruf contoh (a, b, x, n) dengan angka Anda.</div>`;
   const pv=alat.querySelector(".pratinjau");
-  alat.insertBefore(b1,pv); alat.insertBefore(b2,pv); alat.insertBefore(papan,pv);
+  const tbl=()=>{ if(/^\s*\|.*\|\s*$/m.test(ta.value)){ pv.style.display="block"; pv.innerHTML=konten(ta.value); rumus(pv); } };
+  ta.addEventListener("input",tbl); tbl();
+  const b3=document.createElement("button"); b3.type="button"; b3.className="kecil"; b3.textContent="⊞ Tabel";
+  b3.onclick=()=>{ const u=prompt("Ukuran tabel: baris x kolom (termasuk baris judul)","3x3"); const m=(u||"").match(/(\d+)\s*[x×*]\s*(\d+)/i); if(!m) return;
+    const R=Math.min(+m[1],30), C=Math.min(+m[2],10), b=k=>"| "+Array.from({length:C},(_,j)=>k===0?`Judul ${j+1}`:" ").join(" | ")+" |";
+    const rows=[b(0),"|"+" --- |".repeat(C)]; for(let r=1;r<R;r++) rows.push(b(r)); sisip(ta,"\n"+rows.join("\n")+"\n"); notif("Tabel disisipkan. Isi tiap sel di antara tanda | ."); };
+  alat.insertBefore(b1,pv); alat.insertBefore(b3,pv); alat.insertBefore(b2,pv); alat.insertBefore(papan,pv);
   b1.onclick=()=>papan.classList.toggle("on");
   papan.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>sisip(ta,`$${b.dataset.l}$`));
   b2.onclick=async()=>{ const v=ta.value.trim(); if(!v) return notif("Tulis dulu teksnya.");
@@ -64,7 +70,15 @@ function muatJS(url,cek){ return cek() ? Promise.resolve() : new Promise((ok,gag
 async function bacaFile(f){
   const n=f.name.toLowerCase();
   if(n.endsWith(".docx")){ await muatJS("https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js",()=>window.mammoth);
-    return (await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value; }
+    const html=(await mammoth.convertToHtml({arrayBuffer:await f.arrayBuffer()})).value;
+    const doc=new DOMParser().parseFromString(html,"text/html"), out=[];
+    const tks=n=>n.textContent.replace(/\s+/g," ").trim();
+    doc.body.childNodes.forEach(n=>{ if(n.nodeName==="TABLE"){ const rows=[...n.querySelectorAll("tr")].map(tr=>"| "+[...tr.children].map(c=>tks(c).replace(/\|/g,"/")).join(" | ")+" |");
+        if(rows.length){ const k=(rows[0].match(/\|/g).length-1); rows.splice(1,0,"|"+" --- |".repeat(k)); out.push(rows.join("\n")); } }
+      else if(n.nodeName==="OL"||n.nodeName==="UL"){ const daftar=(l,d)=>[...l.children].forEach((li,i)=>{ const k=li.cloneNode(true); k.querySelectorAll("ol,ul").forEach(x=>x.remove());
+          out.push((d===0?(i+1)+". ":String.fromCharCode(65+i)+". ")+tks(k)); li.querySelectorAll(":scope>ol,:scope>ul").forEach(x=>daftar(x,d+1)); }); daftar(n,0); }
+      else { const t=tks(n); if(t) out.push(t); } });
+    return out.join("\n"); }
   if(n.endsWith(".pdf")){ await muatJS("https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js",()=>window.pdfjsLib);
     pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
     const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise; let t="";
@@ -87,7 +101,7 @@ function tampilHasil(el,hasil,tutup){
     notif(`${r2.jumlah} soal masuk bank`); tutup(); hlmBank(); });
 }
 function imporDok(){
-  const {el,tutup}=modal("📄 Impor Soal dari Word / PDF (AI)",`<div class="redup">Unggah file soal (.docx, .pdf, atau .txt). AI membaca dan menyusunnya jadi soal lengkap: teks, opsi, kunci, dan pembahasan bila ada. Kunci diambil dari file (tanda *, huruf tebal tidak terbaca — tulis "Kunci: B" atau tabel kunci di akhir file). Bila kunci tidak ada, AI menebak dan memberi tanda ⚠.<br><b style="color:var(--kuning)">Kuota guru: 3x per hari, maksimal 40 soal per file.</b> Gambar di dalam file belum ikut — tambahkan lewat Edit setelah disimpan.</div>
+  const {el,tutup}=modal("📄 Impor Soal dari Word / PDF (AI)",`<div class="redup">Unggah file soal (.docx, .pdf, atau .txt). AI membaca dan menyusunnya jadi soal lengkap: teks, opsi, kunci, dan pembahasan bila ada. Kunci diambil dari file (tanda *, huruf tebal tidak terbaca — tulis "Kunci: B" atau tabel kunci di akhir file). Bila kunci tidak ada, AI menebak dan memberi tanda ⚠.<br><b style="color:var(--kuning)">Kuota guru: 3x per hari, maksimal 40 soal per file.</b> Tabel di file Word ikut tersusun jadi tabel; tabel di PDF disusun ulang oleh AI (periksa). Gambar belum ikut — tambahkan lewat Edit setelah disimpan.</div>
     <label>File soal</label><input type="file" id="dFile" accept=".docx,.pdf,.txt">
     ${inputBab("","")}
     <div class="baris" style="margin-top:14px"><button class="utama aiBtn" id="aGo">📄 Proses</button><span class="redup" id="aInfo"></span></div><div id="aHasil" style="margin-top:12px"></div>`,780);
