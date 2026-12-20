@@ -57,6 +57,27 @@
   code{background:var(--kartu2);padding:3px 7px;border-radius:6px;font-size:13px}
   .titik{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
 </style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<style>
+  .latar{position:fixed;inset:0;background:#000a;z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow:auto}
+  .modal{background:var(--kartu);border:1px solid var(--garis);border-radius:16px;padding:18px;width:100%;margin-bottom:4vh}
+  .gbr{display:block;max-width:100%;height:auto;border-radius:8px;margin:6px 0;background:#fff}
+  .alatKolom{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start;margin-top:4px}
+  .alatKolom button{padding:3px 8px;font-size:12px}
+  .pratinjau{display:none;width:100%;background:var(--kartu2);border:1px dashed var(--garis);border-radius:8px;padding:8px 10px;white-space:pre-wrap;font-size:14px}
+  .huruf{min-width:34px;height:34px;padding:0;font-weight:700;flex:none}
+  .huruf.benar{background:var(--hijau);color:#04202a;border-color:var(--hijau)}
+  .bItem{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid #1c2540;font-size:14px}
+  .pvSoal{background:var(--kartu2);border:1px solid var(--garis);border-radius:12px;padding:14px;margin-bottom:12px}
+  .pvMateri{white-space:pre-wrap;border-left:3px solid var(--aksen);padding:8px 12px;margin-bottom:10px;background:#0b1020;border-radius:8px}
+  .pvTeks{white-space:pre-wrap;font-size:16px;line-height:1.6;margin:6px 0 10px}
+  .pvOpsi{display:flex;gap:10px;border:1px solid var(--garis);border-radius:10px;padding:9px 12px;margin:6px 0}
+  .pvOpsi.benar{border-color:var(--hijau);background:#0f2b22}
+  .pvBahas{margin-top:8px;color:var(--kuning);white-space:pre-wrap}
+  textarea.sOpsi{min-height:40px}
+</style>
 </head>
 <body>
 <div id="app"></div>
@@ -120,12 +141,12 @@ async function keluar(){ if(token) rpc("p_keluar",{p_token:token}).catch(()=>{})
 function tampilApp(){
   const admin = SAYA.peran==="admin";
   $("#app").innerHTML = `<div class="atas"><span class="logo">Ruang Ujian</span>
-    <nav>${[["ujian","Ujian"],["laporan","Laporan"],...(admin?[["siswa","Siswa"],["guru","Guru"],["mapel","Mapel"]]:[])].map(([k,n])=>`<button data-h="${k}" class="${halaman===k?"on":""}">${n}</button>`).join("")}</nav>
+    <nav>${[["ujian","Ujian"],["bank","Bank Soal"],["laporan","Laporan"],...(admin?[["siswa","Siswa"],["guru","Guru"],["mapel","Mapel"]]:[])].map(([k,n])=>`<button data-h="${k}" class="${halaman===k?"on":""}">${n}</button>`).join("")}</nav>
     <span style="margin-left:auto" class="redup">${esc(SAYA.nama)} • ${admin?"Admin":"Guru"}</span><button class="kecil" id="btnKeluar">Keluar</button></div>
     <div class="isi" id="isi"></div>`;
   document.querySelectorAll("[data-h]").forEach(b=>b.onclick=()=>{ halaman=b.dataset.h; ujianKini=null; clearInterval(timerMonitor); tampilApp(); });
   $("#btnKeluar").onclick = keluar;
-  ({ujian:()=>ujianKini?hlmUjian():hlmDaftarUjian(), laporan:hlmLaporan, siswa:()=>hlmAkun("siswa"), guru:()=>hlmAkun("guru"), mapel:hlmMapel})[halaman]();
+  ({ujian:()=>ujianKini?hlmUjian():hlmDaftarUjian(), laporan:hlmLaporan, bank:hlmBank, siswa:()=>hlmAkun("siswa"), guru:()=>hlmAkun("guru"), mapel:hlmMapel})[halaman]();
 }
 
 /* ===================== DAFTAR UJIAN ===================== */
@@ -150,7 +171,7 @@ async function hlmDaftarUjian(){
 let U = null;
 async function hlmUjian(){
   clearInterval(timerMonitor);
-  if(ujianKini==="baru") U = {judul:"",mapel_id:SAYA.mapel[0]&&SAYA.mapel[0].id,durasi:60,tampil_nilai:false,acak:true,acak_opsi:true,pengumuman:"",soal:[],link:[],aktif:false};
+  if(ujianKini==="baru") U = {judul:"",mapel_id:SAYA.mapel[0]&&SAYA.mapel[0].id,durasi:60,tampil_nilai:false,acak:true,acak_opsi:true,pengumuman:"",paket:0,petunjuk:"",soal:[],link:[],aktif:false};
   else U = await coba(()=>rpc("p_ujian_detail",{p_token:token,p_ujian:ujianKini}));
   if(!U) return;
   const tabs = ujianKini==="baru" ? [["pengaturan","Pengaturan"]] :
@@ -180,6 +201,8 @@ function tabPengaturan(){
     <div><label>Mata pelajaran</label><select id="pMapel">${SAYA.mapel.map(m=>`<option value="${m.id}" ${m.id==U.mapel_id?"selected":""}>${esc(m.nama)}</option>`).join("")}</select></div>
     <div><label>Durasi (menit)</label><input id="pDurasi" type="number" min="1" max="240" value="${U.durasi}"></div>
     <div><label>Pengumuman untuk siswa (opsional)</label><input id="pUmum" value="${esc(U.pengumuman)}" placeholder="mis. HP selain untuk ujian dikumpulkan"></div>
+    <div><label>Paket soal acak — jumlah soal per siswa</label><input id="pPaket" type="number" min="0" value="${U.paket||0}"><div class="redup">0 = semua soal terpilih dikerjakan semua siswa.</div></div>
+    <div><label>Petunjuk untuk siswa (opsional)</label><input id="pPetunjuk" value="${esc(U.petunjuk||"")}" placeholder="mis. Pilih satu jawaban paling tepat"></div>
     <div><label>Buka otomatis (opsional)</label><input id="pBuka" type="datetime-local" value="${waktuLokal(U.buka)}"></div>
     <div><label>Tutup otomatis (opsional)</label><input id="pTutup" type="datetime-local" value="${waktuLokal(U.tutup)}"></div></div>
     <div class="baris" style="margin-top:14px;gap:18px">
@@ -191,67 +214,327 @@ function tabPengaturan(){
     if(!$("#pJudul").value.trim()) return notif("Judul wajib diisi.");
     const iso = v=>v?new Date(v).toISOString():"";
     const r = await rpc("p_ujian_simpan",{p_token:token,p:{id:ujianKini==="baru"?"":ujianKini,judul:$("#pJudul").value.trim(),mapel_id:+$("#pMapel").value,
-      durasi:+$("#pDurasi").value,pengumuman:$("#pUmum").value,tampil_nilai:$("#pNilai").checked,acak:$("#pAcak").checked,acak_opsi:$("#pAcakO").checked,
+      durasi:+$("#pDurasi").value,pengumuman:$("#pUmum").value,tampil_nilai:$("#pNilai").checked,acak:$("#pAcak").checked,acak_opsi:$("#pAcakO").checked,paket:+$("#pPaket").value||0,petunjuk:$("#pPetunjuk").value,
       buka:iso($("#pBuka").value),tutup:iso($("#pTutup").value)}});
     notif("Tersimpan"); if(ujianKini==="baru"){ ujianKini=r.id; tabKini="soal"; } hlmUjian(); });
 }
 
-/* ---------- Soal ---------- */
-let draf = [];
-function tabSoal(){
-  draf = JSON.parse(JSON.stringify(U.soal.map(s=>({tipe:s.tipe,teks:s.teks,opsi:s.opsi,kunci:s.kunci,bobot:s.bobot}))));
-  const terkunci = (U.link||[]).some(l=>l.peserta>0);
-  $("#tabIsi").innerHTML = `${terkunci?`<div class="kartu" style="border-color:#5a4a14;color:var(--kuning)">Sudah ada siswa yang mengerjakan — soal terkunci agar nilai tetap adil.</div>`:""}
-    <div class="kartu"><h2>Tempel soal cepat</h2><div class="redup">Format per soal: baris pertama teks soal, lalu opsi berawalan A. B. C. …; tandai kunci dengan * di depan opsi. Pisahkan soal dengan baris kosong.
-      Untuk benar-salah tulis opsi <code>*Benar</code> / <code>Salah</code>. Lebih dari satu * = PG kompleks.</div>
-      <textarea id="tempel" placeholder="Lapisan bumi paling luar disebut …&#10;A. Mantel&#10;*B. Kerak&#10;C. Inti luar"></textarea>
-      <button id="btnTempel" style="margin-top:10px">Tambahkan ke daftar</button></div>
-    <div id="daftarSoal"></div>
-    <div class="baris"><button id="btnTambahSoal">+ Soal kosong</button><button class="utama" id="btnSimpanSoal" ${terkunci?"disabled":""}>Simpan Semua Soal</button></div>`;
-  $("#btnTempel").onclick = ()=>{ const hasil = urai($("#tempel").value); if(!hasil.length) return notif("Format tidak terbaca.");
-    draf.push(...hasil); $("#tempel").value=""; gambarSoal(); notif(`${hasil.length} soal ditambahkan (belum disimpan)`); };
-  $("#btnTambahSoal").onclick = ()=>{ draf.push({tipe:"pg",teks:"",opsi:["","","",""],kunci:"",bobot:1}); gambarSoal(); };
-  $("#btnSimpanSoal").onclick = ()=>coba(async()=>{
-    const salah = draf.findIndex(s=>!s.teks.trim() || !s.opsi.filter(o=>o.trim()).length || (s.tipe==="pgk"?!(s.kunci||[]).length:!s.kunci));
-    if(salah>=0) return notif(`Soal ${salah+1} belum lengkap (teks, opsi, atau kunci).`);
-    draf.forEach(s=>s.opsi=s.opsi.filter(o=>o.trim()));
-    const r = await rpc("p_soal_simpan",{p_token:token,p_ujian:ujianKini,p_soal:draf}); notif(`${r.jumlah} soal tersimpan`); hlmUjian(); });
-  gambarSoal();
+/* ===================== KONTEN: gambar + rumus ===================== */
+// Format penyimpanan: teks biasa; gambar = [img:data:image/webp;base64,...]; rumus LaTeX di antara $...$
+function konten(t){
+  return esc(t||"").replace(/\[img:(data:image\/(?:webp|png|jpeg|gif);base64,[A-Za-z0-9+/=]+)\]/g,(m,u)=>`<img class="gbr" src="${u}" alt="">`);
+}
+function rumus(el){ try{ if(window.renderMathInElement) renderMathInElement(el,{delimiters:[{left:"$$",right:"$$",display:true},{left:"$",right:"$",display:false}],throwOnError:false}); }catch{} }
+function ringkas(t,n=140){ const x=String(t||"").replace(/\[img:[^\]]*\]/g,"🖼").replace(/\s+/g," ").trim(); return x.length>n?x.slice(0,n)+"…":x; }
+const NAMA_TIPE = {pg:"Pilihan Ganda",pgk:"PG Kompleks",bs:"Benar/Salah"};
+
+// Kompres gambar → WebP, lebar maks 800px
+function kompres(file){
+  return new Promise((ok,gagal)=>{
+    if(!file || !/^image\//.test(file.type)) return gagal(new Error("Bukan file gambar"));
+    const img=new Image(), url=URL.createObjectURL(file);
+    img.onload=()=>{ const sk=Math.min(1,800/img.width), c=document.createElement("canvas");
+      c.width=Math.round(img.width*sk); c.height=Math.round(img.height*sk);
+      const g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,c.width,c.height); g.drawImage(img,0,0,c.width,c.height);
+      URL.revokeObjectURL(url);
+      let d=c.toDataURL("image/webp",0.8); if(!d.startsWith("data:image/webp")) d=c.toDataURL("image/jpeg",0.8);
+      if(d.length>400000) return gagal(new Error("Gambar terlalu besar setelah dikompres"));
+      ok(d); };
+    img.onerror=()=>{ URL.revokeObjectURL(url); gagal(new Error("Gambar tidak bisa dibaca")); };
+    img.src=url;
+  });
+}
+function sisip(ta, teks){ const a=ta.selectionStart??ta.value.length, b=ta.selectionEnd??a; ta.value=ta.value.slice(0,a)+teks+ta.value.slice(b); ta.selectionStart=ta.selectionEnd=a+teks.length; ta.dispatchEvent(new Event("input")); ta.focus(); }
+// Pasang: tempel gambar (Ctrl+V), tombol gambar, tombol Σ, pratinjau langsung
+function pasangKolom(ta){
+  const wrap=document.createElement("div"); wrap.className="alatKolom";
+  wrap.innerHTML=`<button type="button" class="kecil" data-x="img" title="Tambah gambar (atau Ctrl+V di kolom)">🖼 Gambar</button><button type="button" class="kecil" data-x="sig" title="Sisipkan rumus LaTeX">Σ Rumus</button><input type="file" accept="image/*" hidden><div class="pratinjau"></div>`;
+  ta.after(wrap);
+  const pv=wrap.querySelector(".pratinjau"), f=wrap.querySelector("input");
+  const segar=()=>{ const v=ta.value; pv.style.display=/\[img:|\$/.test(v)?"block":"none"; if(pv.style.display==="block"){ pv.innerHTML=konten(v); rumus(pv);} };
+  ta.addEventListener("input",segar); segar();
+  ta.addEventListener("paste",e=>{ const it=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith("image/")); if(!it) return;
+    e.preventDefault(); kompres(it.getAsFile()).then(d=>sisip(ta,`[img:${d}]`)).catch(x=>notif(x.message)); });
+  wrap.querySelector('[data-x="img"]').onclick=()=>f.click();
+  f.onchange=()=>{ if(f.files[0]) kompres(f.files[0]).then(d=>sisip(ta,`[img:${d}]`)).catch(x=>notif(x.message)); f.value=""; };
+  wrap.querySelector('[data-x="sig"]').onclick=()=>{ const r=prompt("Tulis rumus LaTeX, mis. \\frac{a}{b}, x^2, \\sqrt{2}",""); if(r) sisip(ta,`$${r}$`); };
+}
+
+/* ===================== MODAL ===================== */
+function modal(judul, isiHtml, lebar=760){
+  const m=document.createElement("div"); m.className="latar";
+  m.innerHTML=`<div class="modal" style="max-width:${lebar}px"><div class="baris" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">${judul}</h2><button class="kecil" data-tutup>✕</button></div><div class="isiModal">${isiHtml}</div></div>`;
+  document.body.appendChild(m);
+  const tutup=()=>m.remove();
+  m.querySelector("[data-tutup]").onclick=tutup;
+  m.addEventListener("mousedown",e=>{ if(e.target===m && confirm("Tutup tanpa menyimpan?")) tutup(); });
+  return {el:m.querySelector(".isiModal"), tutup};
+}
+
+// Tampilan satu soal persis seperti siswa melihatnya
+function htmlSoalSiswa(s,no,tampilKunci){
+  const opsi = s.tipe==="bs" && !(s.opsi||[]).length ? ["Benar","Salah"] : (s.opsi||[]);
+  const kunci = s.tipe==="pgk" ? (s.kunci||[]) : [s.kunci];
+  return `<div class="pvSoal">${s.materi?`<div class="pvMateri">${konten(s.materi)}</div>`:""}
+    <div class="redup">Soal ${no}${s.tipe==="pgk"?" • pilih lebih dari satu":""} • ${s.bobot||1} poin</div>
+    <div class="pvTeks">${konten(s.teks)}</div>
+    ${opsi.map((o,i)=>`<div class="pvOpsi ${tampilKunci&&kunci.includes(o)?"benar":""}"><b>${String.fromCharCode(65+i)}</b><div>${konten(o)}</div></div>`).join("")}
+    ${tampilKunci&&s.pembahasan?`<div class="pvBahas"><b>Pembahasan:</b> ${konten(s.pembahasan)}</div>`:""}</div>`;
+}
+function pratinjau(daftar, judul="Pratinjau tampilan siswa", kunci=true){
+  const {el}=modal(judul, `<label class="baris" style="color:var(--teks);margin:0 0 10px"><input type="checkbox" id="pvK" style="width:auto" ${kunci?"checked":""}> Tampilkan kunci & pembahasan</label><div id="pvIsi"></div>`, 720);
+  const gambar=()=>{ el.querySelector("#pvIsi").innerHTML = daftar.map((s,i)=>{
+      const awalGrup = s.materi && s.grup && daftar.findIndex(x=>x.grup===s.grup)===i;
+      return htmlSoalSiswa(s.grup&&!awalGrup?{...s,materi:""}:s, i+1, el.querySelector("#pvK").checked); }).join("") || '<div class="redup">Belum ada soal.</div>';
+    rumus(el); };
+  el.querySelector("#pvK").onchange=gambar; gambar();
+}
+
+/* ===================== BANK SOAL ===================== */
+let BANK=[], bankMapel=null, fBank={bab:"",sub:"",tipe:"",q:""}, pilihBank=new Set();
+function satuanBank(daftar){ // kelompokkan soal paralel jadi satu unit
+  const u=[], peta={};
+  daftar.forEach(s=>{ if(s.grup){ if(!peta[s.grup]){ peta[s.grup]={grup:s.grup,soal:[]}; u.push(peta[s.grup]); } peta[s.grup].soal.push(s); } else u.push({grup:null,soal:[s]}); });
+  u.forEach(x=>x.soal.sort((a,b)=>a.grup_urut-b.grup_urut)); return u;
+}
+const KK=v=>v||"__kosong__";
+function cocokFilter(s,f){ const q=f.q.toLowerCase();
+  return (!f.bab||KK(s.bab)===f.bab) && (!f.sub||KK(s.subbab)===f.sub) && (!f.tipe||s.tipe===f.tipe)
+    && (!q||[s.teks,s.materi,...(s.opsi||[])].join(" ").toLowerCase().includes(q)); }
+function filterHtml(daftar,f,id){
+  const bab=[...new Set(daftar.map(s=>KK(s.bab)))].sort(), sub=[...new Set(daftar.filter(s=>!f.bab||KK(s.bab)===f.bab).map(s=>KK(s.subbab)))].sort();
+  return `<div class="baris" style="margin-bottom:10px">
+    <select data-f="bab" style="width:auto"><option value="">Semua bab (${daftar.length})</option>${bab.map(b=>`<option value="${esc(b)}" ${b===f.bab?"selected":""}>${esc(b==="__kosong__"?"Belum dikategorikan":b)} (${daftar.filter(s=>KK(s.bab)===b).length})</option>`).join("")}</select>
+    <select data-f="sub" style="width:auto" ${f.bab?"":"disabled"}><option value="">Semua subbab</option>${sub.map(b=>`<option value="${esc(b)}" ${b===f.sub?"selected":""}>${esc(b==="__kosong__"?"(tanpa subbab)":b)}</option>`).join("")}</select>
+    <select data-f="tipe" style="width:auto"><option value="">Semua jenis</option>${Object.entries(NAMA_TIPE).map(([k,n])=>`<option value="${k}" ${k===f.tipe?"selected":""}>${n}</option>`).join("")}</select>
+    <input data-f="q" placeholder="Cari kata di soal…" value="${esc(f.q)}" style="flex:1;min-width:160px"></div>`;
+}
+function pasangFilter(root,f,ulang){
+  root.querySelectorAll("[data-f]").forEach(x=>{ const k=x.dataset.f;
+    x[k==="q"?"oninput":"onchange"]=()=>{ f[k]=x.value; if(k==="bab") f.sub=""; if(k==="q"){ clearTimeout(x._t); x._t=setTimeout(()=>ulang(true),250); } else ulang(); }; });
+}
+
+async function hlmBank(){
+  if(!SAYA.mapel.length){ $("#isi").innerHTML=`<div class="kartu redup">Anda belum terdaftar di mapel mana pun. Minta admin menambahkan mapel Anda.</div>`; return; }
+  if(!bankMapel || !SAYA.mapel.some(m=>m.id==bankMapel)) bankMapel=SAYA.mapel[0].id;
+  $("#isi").innerHTML = `<div class="baris" style="justify-content:space-between;margin-bottom:14px"><div><h1>Bank Soal</h1><div class="redup">Soal disimpan sekali per mapel, lalu dipilih untuk banyak ujian.</div></div>
+      <select id="bMapel" style="width:auto">${SAYA.mapel.map(m=>`<option value="${m.id}" ${m.id==bankMapel?"selected":""}>${esc(m.nama)}</option>`).join("")}</select></div>
+    <div class="kartu"><div class="baris">
+      <button class="utama" id="bBaru">+ Soal Baru</button><button id="bParalel">📖 Soal Paralel</button>
+      <button id="bTempel">Tempel Cepat</button><button id="bExcel">Impor Excel</button><button class="kecil" id="bTemplate">Unduh template Excel</button>
+      <input type="file" id="bFile" accept=".xlsx,.xls,.csv" hidden></div></div>
+    <div class="kartu" id="bDaftar"><div class="redup">Memuat…</div></div>`;
+  $("#bMapel").onchange=e=>{ bankMapel=+e.target.value; fBank={bab:"",sub:"",tipe:"",q:""}; pilihBank.clear(); hlmBank(); };
+  $("#bBaru").onclick=()=>editorSoal(null,false);
+  $("#bParalel").onclick=()=>editorSoal(null,true);
+  $("#bTempel").onclick=tempelCepat;
+  $("#bTemplate").onclick=unduhTemplate;
+  $("#bExcel").onclick=()=>$("#bFile").click();
+  $("#bFile").onchange=e=>{ const f=e.target.files[0]; e.target.value=""; if(f) imporExcel(f); };
+  BANK = await coba(()=>rpc("p_bank_list",{p_token:token,p_mapel:bankMapel})) || [];
+  gambarBank();
+}
+function gambarBank(hanyaTabel){
+  const box=$("#bDaftar"); if(!box) return;
+  const unit=satuanBank(BANK).filter(u=>u.soal.some(s=>cocokFilter(s,fBank)));
+  const jmlTampil=unit.reduce((a,u)=>a+u.soal.length,0);
+  const tabel = unit.map((u,i)=>{
+    const s0=u.soal[0], idUnit=s0.id, cek=u.soal.some(s=>pilihBank.has(s.id));
+    return `<div class="bItem"><input type="checkbox" class="bCek" data-id="${idUnit}" ${cek?"checked":""} style="width:auto;margin-top:4px">
+      <div style="flex:1;min-width:0">
+        <div class="baris" style="gap:6px;margin-bottom:4px">${u.grup?`<span class="chip biru">Paralel • ${u.soal.length} soal</span>`:`<span class="chip">${NAMA_TIPE[s0.tipe]}</span>`}
+          <span class="chip">${esc(s0.bab||"Belum dikategorikan")}${s0.subbab?" › "+esc(s0.subbab):""}</span>
+          ${s0.dipakai?`<span class="chip hijau">dipakai di ${s0.dipakai} ujian</span>`:""}<span class="redup">${esc(s0.pemilik_nama||"")}</span></div>
+        ${s0.materi?`<div class="redup" style="margin-bottom:4px">📄 ${esc(ringkas(s0.materi,120))}</div>`:""}
+        ${u.soal.map((s,k)=>`<div>${u.grup?`<b>${k+1}.</b> `:""}${esc(ringkas(s.teks))} <span class="redup">• kunci ${esc(ringkas(Array.isArray(s.kunci)?s.kunci.join(", "):s.kunci,40))} • ${s.bobot} poin</span></div>`).join("")}
+      </div>
+      <div class="baris" style="gap:4px;flex-wrap:nowrap"><button class="kecil" data-pv="${idUnit}" title="Pratinjau">👁</button><button class="kecil" data-ed="${idUnit}">Edit</button><button class="kecil bahaya" data-del="${idUnit}">Hapus</button></div></div>`;
+  }).join("") || `<div class="redup" style="padding:10px 0">${BANK.length?"Tidak ada soal yang cocok dengan filter.":"Belum ada soal. Mulai dengan “+ Soal Baru”, “Tempel Cepat”, atau “Impor Excel”."}</div>`;
+  if(hanyaTabel){ box.querySelector("#bTabel").innerHTML=tabel; box.querySelector("#bInfo").textContent=`Menampilkan ${jmlTampil} dari ${BANK.length} soal • ${pilihBank.size} dipilih`; }
+  else box.innerHTML = filterHtml(BANK,fBank) + `<div class="baris" style="justify-content:space-between;margin-bottom:8px">
+      <span class="redup" id="bInfo">Menampilkan ${jmlTampil} dari ${BANK.length} soal • ${pilihBank.size} dipilih</span>
+      <div class="baris"><button class="kecil" id="bSemua">Pilih semua yang tampil</button><button class="kecil" id="bBab">Atur bab terpilih</button><button class="kecil" id="bPv">Pratinjau terpilih</button><button class="kecil bahaya" id="bHapusPilih">Hapus terpilih</button></div></div>
+    <div id="bTabel">${tabel}</div>`;
+  pasangFilter(box,fBank,(t)=>gambarBank(t));
+  const unitDari=id=>satuanBank(BANK).find(u=>u.soal[0].id===id);
+  box.querySelectorAll(".bCek").forEach(c=>c.onchange=()=>{ unitDari(c.dataset.id).soal.forEach(s=>c.checked?pilihBank.add(s.id):pilihBank.delete(s.id)); gambarBank(true); });
+  box.querySelectorAll("[data-pv]").forEach(b=>b.onclick=()=>pratinjau(unitDari(b.dataset.pv).soal));
+  box.querySelectorAll("[data-ed]").forEach(b=>b.onclick=()=>{ const u=unitDari(b.dataset.ed); editorSoal(u.soal, !!u.grup); });
+  box.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>coba(async()=>{ const u=unitDari(b.dataset.del);
+    if(!confirm(u.grup?`Hapus paket paralel (${u.soal.length} soal)?`:"Hapus soal ini dari bank?")) return;
+    await rpc("p_bank_hapus",{p_token:token,p_ids:[u.soal[0].id]}); notif("Terhapus"); hlmBank(); }));
+  if(hanyaTabel) return;
+  $("#bSemua").onclick=()=>{ BANK.filter(s=>cocokFilter(s,fBank)).forEach(s=>pilihBank.add(s.id)); satuanBank(BANK).forEach(u=>{ if(u.soal.some(s=>pilihBank.has(s.id))) u.soal.forEach(s=>pilihBank.add(s.id)); }); gambarBank(); };
+  $("#bPv").onclick=()=>{ const d=BANK.filter(s=>pilihBank.has(s.id)); if(!d.length) return notif("Centang soal dulu."); pratinjau(d); };
+  $("#bHapusPilih").onclick=()=>coba(async()=>{ if(!pilihBank.size) return notif("Centang soal dulu.");
+    if(!confirm(`Hapus ${pilihBank.size} soal terpilih dari bank? Soal yang sudah disalin ke ujian tidak ikut terhapus.`)) return;
+    const r=await rpc("p_bank_hapus",{p_token:token,p_ids:[...pilihBank]}); pilihBank.clear(); notif(`${r.dihapus} soal terhapus`); hlmBank(); });
+  $("#bBab").onclick=()=>{ if(!pilihBank.size) return notif("Centang soal dulu.");
+    const {el,tutup}=modal("Atur bab / materi", `<div class="redup">${pilihBank.size} soal terpilih.</div>${inputBab("","")}<button class="utama" id="mSimpan" style="margin-top:14px">Simpan</button>`,460);
+    el.querySelector("#mSimpan").onclick=()=>coba(async()=>{ const r=await rpc("p_bank_bab",{p_token:token,p_ids:[...pilihBank],p_bab:el.querySelector("#eBab").value.trim(),p_subbab:el.querySelector("#eSub").value.trim()}); notif(`${r.diubah} soal diperbarui`); tutup(); hlmBank(); }); };
+}
+function inputBab(bab,sub){
+  const babs=[...new Set(BANK.map(s=>s.bab).filter(Boolean))].sort(), subs=[...new Set(BANK.map(s=>s.subbab).filter(Boolean))].sort();
+  return `<div class="grid2"><div><label>Bab / materi pokok</label><input id="eBab" list="dlBab" value="${esc(bab)}" placeholder="mis. Bab 2 — Litosfer (kosong = belum dikategorikan)"><datalist id="dlBab">${babs.map(b=>`<option value="${esc(b)}">`).join("")}</datalist></div>
+    <div><label>Subbab / topik</label><input id="eSub" list="dlSub" value="${esc(sub)}" placeholder="opsional"><datalist id="dlSub">${subs.map(b=>`<option value="${esc(b)}">`).join("")}</datalist></div></div>`;
+}
+
+/* ---------- Editor soal tunggal & paralel ---------- */
+function soalKosong(tipe="pg"){ return {tipe,teks:"",opsi:tipe==="bs"?["Benar","Salah"]:["","","",""],kunci:tipe==="pgk"?[]:"",bobot:1,pembahasan:""}; }
+function editorSoal(daftar, paralel){
+  const baru=!daftar;
+  let S = baru ? (paralel?[soalKosong(),soalKosong()]:[soalKosong()]) : JSON.parse(JSON.stringify(daftar));
+  const awal=S[0]||{}, grup=awal.grup||"";
+  const {el,tutup}=modal(paralel?(baru?"Soal Paralel baru (1 bacaan, 2–5 pertanyaan)":"Edit Soal Paralel"):(baru?"Soal Baru":"Edit Soal"),
+    `${paralel?'<div class="redup" style="margin-bottom:6px">Semua pertanyaan mengacu pada bacaan yang sama. Di ujian, paket ini selalu terpilih bersama dan tampil berurutan.</div>':""}
+     ${inputBab(awal.bab||"",awal.subbab||"")}
+     <label>${paralel?"Teks bacaan / wacana":"Materi / teks bacaan (opsional)"}</label><textarea id="eMateri" rows="4" placeholder="Tempel materi yang diperlukan untuk menjawab…">${esc(awal.materi||"")}</textarea>
+     <div id="eDaftar"></div>
+     ${paralel?'<button class="kecil" id="eTambah" style="margin-top:8px">+ Pertanyaan</button>':""}
+     <div class="baris" style="justify-content:flex-end;margin-top:16px;position:sticky;bottom:-18px;background:var(--kartu);padding:10px 0">
+       <button id="ePv">👁 Pratinjau</button><button id="eBatal">Batal</button><button class="utama" id="eSimpan">Simpan Soal</button></div>`, 820);
+  pasangKolom(el.querySelector("#eMateri"));
+  const daftarEl=el.querySelector("#eDaftar");
+  const gambar=()=>{
+    daftarEl.innerHTML = S.map((s,i)=>`<div class="soalItem" data-i="${i}">
+      <div class="baris" style="justify-content:space-between"><b>${paralel?`Pertanyaan ${i+1}`:"Pertanyaan"}</b><div class="baris">
+        <select class="sTipe" style="width:auto">${Object.entries({pg:"Pilihan Ganda",pgk:"PG Kompleks (>1 jawaban)",bs:"Benar / Salah"}).map(([k,n])=>`<option value="${k}" ${s.tipe===k?"selected":""}>${n}</option>`).join("")}</select>
+        <span class="redup">Poin</span><input class="sBobot" type="number" min="0.5" step="0.5" value="${s.bobot}" style="width:70px">
+        ${paralel&&S.length>2?'<button class="kecil bahaya sHapus">Hapus</button>':""}</div></div>
+      <textarea class="sTeks" rows="3" placeholder="Tulis pertanyaan… (Ctrl+V untuk menempel gambar)" style="margin-top:8px">${esc(s.teks)}</textarea>
+      <div class="redup" style="margin:8px 0 4px">Opsi jawaban — klik huruf untuk menandai kunci${s.tipe==="pgk"?" (boleh lebih dari satu)":""}</div>
+      ${(s.tipe==="bs"?["Benar","Salah"]:s.opsi).map((o,j)=>{ const benar = s.tipe==="pgk" ? (s.kunci||[]).includes(o)&&o!=="" : s.kunci===o&&o!=="";
+        return `<div class="baris opsiBaris" style="margin-top:6px;align-items:flex-start;flex-wrap:nowrap"><button type="button" class="huruf ${benar?"benar":""}" data-j="${j}">${String.fromCharCode(65+j)}</button>
+          <div style="flex:1"><textarea class="sOpsi" data-j="${j}" rows="1" ${s.tipe==="bs"?"readonly":""} placeholder="Opsi ${String.fromCharCode(65+j)}">${esc(o)}</textarea></div></div>`; }).join("")}
+      ${s.tipe!=="bs"?`<div class="baris" style="margin-top:6px"><button class="kecil sPlus" ${s.opsi.length>=8?"disabled":""}>+ Opsi</button><button class="kecil sMin" ${s.opsi.length<=2?"disabled":""}>− Opsi</button></div>`:""}
+      <label>Pembahasan (opsional, hanya terlihat guru)</label><textarea class="sBahas" rows="2" placeholder="Langkah penyelesaian / alasan kunci…">${esc(s.pembahasan||"")}</textarea></div>`).join("");
+    daftarEl.querySelectorAll(".soalItem").forEach(it=>{ const i=+it.dataset.i, s=S[i];
+      const ta=it.querySelector(".sTeks"); ta.oninput=()=>s.teks=ta.value; pasangKolom(ta);
+      const bh=it.querySelector(".sBahas"); bh.oninput=()=>s.pembahasan=bh.value; pasangKolom(bh);
+      it.querySelector(".sBobot").oninput=e=>s.bobot=+e.target.value||1;
+      it.querySelector(".sTipe").onchange=e=>{ const t=e.target.value; if(t==="bs"){ s.opsi=["Benar","Salah"]; s.kunci=""; } else { if(s.tipe==="bs") s.opsi=["","","",""]; s.kunci = t==="pgk" ? (s.kunci&&!Array.isArray(s.kunci)?[s.kunci]:Array.isArray(s.kunci)?s.kunci:[]) : (Array.isArray(s.kunci)?(s.kunci[0]||""):s.kunci); } s.tipe=t; gambar(); };
+      it.querySelectorAll(".sOpsi").forEach(o=>{ if(s.tipe!=="bs") pasangKolom(o);
+        o.oninput=()=>{ const j=+o.dataset.j, lama=s.opsi[j]; s.opsi[j]=o.value;
+          if(s.tipe==="pgk") s.kunci=(s.kunci||[]).map(k=>k===lama?o.value:k); else if(s.kunci===lama&&lama!=="") s.kunci=o.value; }; });
+      it.querySelectorAll(".huruf").forEach(h=>h.onclick=()=>{ const o=(s.tipe==="bs"?["Benar","Salah"]:s.opsi)[+h.dataset.j];
+        if(!o) return notif("Isi teks opsinya dulu.");
+        if(s.tipe==="pgk"){ s.kunci=s.kunci||[]; s.kunci=s.kunci.includes(o)?s.kunci.filter(x=>x!==o):[...s.kunci,o]; } else s.kunci=o; gambar(); });
+      const p=it.querySelector(".sPlus"), m=it.querySelector(".sMin");
+      if(p) p.onclick=()=>{ s.opsi.push(""); gambar(); };
+      if(m) m.onclick=()=>{ const buang=s.opsi.pop(); if(s.tipe==="pgk") s.kunci=(s.kunci||[]).filter(k=>k!==buang); else if(s.kunci===buang) s.kunci=""; gambar(); };
+      const h=it.querySelector(".sHapus"); if(h) h.onclick=()=>{ S.splice(i,1); gambar(); };
+    });
+  };
+  gambar();
+  if(paralel) el.querySelector("#eTambah").onclick=()=>{ if(S.length>=5) return notif("Maksimal 5 pertanyaan per bacaan."); S.push(soalKosong()); gambar(); };
+  el.querySelector("#eBatal").onclick=()=>{ if(confirm("Tutup tanpa menyimpan?")) tutup(); };
+  const kumpul=()=>S.map(s=>({...s, materi:el.querySelector("#eMateri").value, opsi:s.tipe==="bs"?["Benar","Salah"]:s.opsi.map(o=>o.trim()).filter(Boolean)}));
+  el.querySelector("#ePv").onclick=()=>pratinjau(kumpul().map((s,i)=>({...s,grup:paralel?"x":null})));
+  el.querySelector("#eSimpan").onclick=()=>coba(async()=>{
+    const data=kumpul(), materi=el.querySelector("#eMateri").value.trim();
+    if(paralel && !materi) return notif("Isi teks bacaannya dulu.");
+    for(let i=0;i<data.length;i++){ const s=data[i], n=paralel?`Pertanyaan ${i+1}: `:"";
+      if(!s.teks.trim()) return notif(n+"teks pertanyaan masih kosong.");
+      if(s.opsi.length<2) return notif(n+"minimal 2 opsi.");
+      if(new Set(s.opsi).size!==s.opsi.length) return notif(n+"ada opsi yang sama persis.");
+      if(s.tipe==="pgk" ? !(s.kunci||[]).filter(k=>s.opsi.includes(k)).length : !s.opsi.includes(s.kunci)) return notif(n+"kunci jawaban belum ditandai.");
+      if(s.tipe==="pgk") s.kunci=s.kunci.filter(k=>s.opsi.includes(k)); }
+    const btn=el.querySelector("#eSimpan"); btn.disabled=true;
+    try{ await rpc("p_bank_simpan",{p_token:token,p:{mapel_id:bankMapel,grup,materi,bab:el.querySelector("#eBab").value.trim(),subbab:el.querySelector("#eSub").value.trim(),
+        soal:data.map(s=>({id:s.id||"",tipe:s.tipe,teks:s.teks,opsi:s.opsi,kunci:s.kunci,bobot:s.bobot,pembahasan:s.pembahasan||""}))}});
+      notif("Soal tersimpan"); tutup(); hlmBank(); } finally { btn.disabled=false; }
+  });
+}
+
+/* ---------- Tempel cepat ---------- */
+function tempelCepat(){
+  const {el,tutup}=modal("Tempel Cepat", `<div class="redup">Format per soal: baris pertama teks soal, lalu opsi berawalan A. B. C. …; tandai kunci dengan * di depan opsi. Pisahkan soal dengan baris kosong. Benar-salah: <code>*Benar</code> / <code>Salah</code>. Lebih dari satu * = PG kompleks. Baris <code>Pembahasan: …</code> (opsional) setelah opsi.</div>
+    ${inputBab("","")}<label>Soal</label><textarea id="tTeks" rows="12" placeholder="Lapisan bumi paling luar disebut …&#10;A. Mantel&#10;*B. Kerak&#10;C. Inti luar&#10;Pembahasan: Kerak adalah lapisan terluar."></textarea>
+    <div class="baris" style="margin-top:12px"><button id="tCek">Periksa</button><button class="utama" id="tSimpan">Simpan ke Bank</button><span class="redup" id="tInfo"></span></div>`,760);
+  const baca=()=>urai(el.querySelector("#tTeks").value);
+  el.querySelector("#tCek").onclick=()=>{ const h=baca(); el.querySelector("#tInfo").textContent=`${h.length} soal terbaca, ${h.filter(s=>s.tipe==="pgk"?!s.kunci.length:!s.kunci).length} tanpa kunci.`; if(h.length) pratinjau(h); };
+  el.querySelector("#tSimpan").onclick=()=>coba(async()=>{ const h=baca(); if(!h.length) return notif("Format tidak terbaca.");
+    const tk=h.findIndex(s=>s.tipe==="pgk"?!s.kunci.length:!s.kunci); if(tk>=0) return notif(`Soal ${tk+1} belum punya kunci (tanda *).`);
+    const r=await rpc("p_bank_impor",{p_token:token,p_mapel:bankMapel,p_bab:el.querySelector("#eBab").value.trim(),p_subbab:el.querySelector("#eSub").value.trim(),p_soal:h});
+    notif(`${r.jumlah} soal masuk bank`); tutup(); hlmBank(); });
 }
 function urai(teks){
   return teks.split(/\n\s*\n/).map(b=>b.trim()).filter(Boolean).map(b=>{
-    const baris=b.split("\n").map(x=>x.trim()).filter(Boolean); const tanya=[], opsi=[], kunci=[];
-    baris.forEach(l=>{ const m=l.match(/^(\*?)\s*([A-Ea-e])[.)]\s*(.+)$/) || l.match(/^(\*?)\s*()(Benar|Salah)$/i);
-      if(m && (opsi.length || tanya.length)){ const o=m[3].trim(); opsi.push(o); if(m[1]) kunci.push(o); } else tanya.push(l); });
+    const baris=b.split("\n").map(x=>x.trim()).filter(Boolean); const tanya=[], opsi=[], kunci=[]; let bahas="";
+    baris.forEach(l=>{ const p=l.match(/^pembahasan\s*:\s*(.*)$/i); if(p){ bahas=p[1]; return; }
+      const m=l.match(/^(\*?)\s*([A-Ha-h])[.)]\s*(.+)$/) || l.match(/^(\*?)\s*()(Benar|Salah)$/i);
+      if(m && (opsi.length || tanya.length)){ const o=m[3].trim(); opsi.push(o); if(m[1]) kunci.push(o); } else if(!opsi.length) tanya.push(l); });
     const bs = opsi.length===2 && opsi.every(o=>/^(benar|salah)$/i.test(o));
     const tipe = bs?"bs":(kunci.length>1?"pgk":"pg");
-    return {tipe,teks:tanya.join("\n"),opsi,kunci:tipe==="pgk"?kunci:(kunci[0]||""),bobot:1};
+    const norm=o=>bs?(o[0].toUpperCase()+o.slice(1).toLowerCase()):o;
+    return {tipe,teks:tanya.join("\n"),opsi:opsi.map(norm),kunci:tipe==="pgk"?kunci:(kunci[0]?norm(kunci[0]):""),bobot:1,pembahasan:bahas};
   }).filter(s=>s.teks && s.opsi.length);
 }
-function gambarSoal(){
-  $("#daftarSoal").innerHTML = draf.map((s,i)=>`<div class="soalItem" data-i="${i}">
-    <div class="baris" style="justify-content:space-between"><b>Soal ${i+1}</b><div class="baris">
-      <select class="sTipe" style="width:auto">${[["pg","Pilihan ganda"],["pgk","PG kompleks"],["bs","Benar-Salah"]].map(([k,n])=>`<option value="${k}" ${s.tipe===k?"selected":""}>${n}</option>`).join("")}</select>
-      <input class="sBobot" type="number" min="0.5" step="0.5" value="${s.bobot}" style="width:80px" title="Bobot">
-      <button class="kecil bahaya sHapus">Hapus</button></div></div>
-    <textarea class="sTeks" style="margin-top:8px">${esc(s.teks)}</textarea>
-    ${(s.tipe==="bs"?["Benar","Salah"]:s.opsi).map((o,j)=>`<div class="baris" style="margin-top:6px">
-      <input type="${s.tipe==="pgk"?"checkbox":"radio"}" name="k${i}" class="sKunci" data-j="${j}" style="width:auto" title="Kunci"
-        ${(s.tipe==="pgk"?(s.kunci||[]).includes(o):s.kunci===o)&&o?"checked":""}>
-      <span class="redup" style="width:18px">${String.fromCharCode(65+j)}</span>
-      <input class="sOpsi" data-j="${j}" value="${esc(o)}" ${s.tipe==="bs"?"readonly":""} style="flex:1"></div>`).join("")}
-    ${s.tipe!=="bs"?`<button class="kecil sOpsiPlus" style="margin-top:8px">+ Opsi</button>`:""}</div>`).join("") || `<div class="kartu redup">Belum ada soal.</div>`;
-  document.querySelectorAll(".soalItem").forEach(el=>{ const i=+el.dataset.i, s=draf[i];
-    el.querySelector(".sTeks").oninput = e=>s.teks=e.target.value;
-    el.querySelector(".sBobot").oninput = e=>s.bobot=+e.target.value||1;
-    el.querySelector(".sTipe").onchange = e=>{ s.tipe=e.target.value; if(s.tipe==="bs"){ s.opsi=["Benar","Salah"]; s.kunci=""; } else s.kunci = s.tipe==="pgk"?[]:""; gambarSoal(); };
-    el.querySelector(".sHapus").onclick = ()=>{ draf.splice(i,1); gambarSoal(); };
-    el.querySelectorAll(".sOpsi").forEach(inp=>inp.oninput=e=>{ const j=+inp.dataset.j, lama=s.opsi[j]; s.opsi[j]=e.target.value;
-      if(s.tipe==="pgk") s.kunci=(s.kunci||[]).map(k=>k===lama?e.target.value:k); else if(s.kunci===lama) s.kunci=e.target.value; });
-    el.querySelectorAll(".sKunci").forEach(k=>k.onchange=()=>{ const o=(s.tipe==="bs"?["Benar","Salah"]:s.opsi)[+k.dataset.j];
-      if(s.tipe==="pgk"){ s.kunci=s.kunci||[]; s.kunci = k.checked?[...s.kunci,o]:s.kunci.filter(x=>x!==o); } else s.kunci=o; });
-    const plus=el.querySelector(".sOpsiPlus"); if(plus) plus.onclick=()=>{ s.opsi.push(""); gambarSoal(); };
-  });
+
+/* ---------- Impor Excel ---------- */
+const KOLOM_X=["Bab","Subbab","Jenis (PG/PGK/BS)","Materi / bacaan","Pertanyaan","A","B","C","D","E","Kunci (mis. B atau A,C atau Benar)","Poin","Pembahasan"];
+function muatXLSX(){ return window.XLSX ? Promise.resolve() : new Promise((ok,gagal)=>{ const s=document.createElement("script"); s.src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"; s.onload=ok; s.onerror=()=>gagal(new Error("Gagal memuat pembaca Excel")); document.head.appendChild(s); }); }
+async function unduhTemplate(){ await coba(async()=>{ await muatXLSX();
+  const ws=XLSX.utils.aoa_to_sheet([KOLOM_X,
+    ["Bab 2 — Litosfer","Lapisan bumi","PG","","Lapisan bumi paling luar disebut …","Mantel","Kerak","Inti luar","Inti dalam","","B",1,"Kerak adalah lapisan terluar."],
+    ["Bab 2 — Litosfer","Batuan","PGK","","Yang termasuk batuan beku adalah …","Granit","Basalt","Marmer","Batu kapur","","A,B",2,""],
+    ["Bab 2 — Litosfer","Batuan","BS","","Marmer adalah batuan metamorf.","","","","","","Benar",1,""]]);
+  ws["!cols"]=KOLOM_X.map((k,i)=>({wch:i===4?50:i===3?30:14}));
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,"Soal"); XLSX.writeFile(wb,"template-bank-soal.xlsx"); }); }
+async function imporExcel(file){ await coba(async()=>{ await muatXLSX();
+  const wb=XLSX.read(await file.arrayBuffer()), rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:""}).slice(1);
+  const hasil=[], salah=[];
+  rows.forEach((r,i)=>{ if(!String(r[4]).trim()) return;
+    const jenis=String(r[2]).trim().toUpperCase(), tipe=jenis==="PGK"?"pgk":jenis==="BS"?"bs":"pg";
+    const opsi = tipe==="bs" ? ["Benar","Salah"] : r.slice(5,10).map(x=>String(x).trim()).filter(Boolean);
+    const kk=String(r[10]).trim(); let kunci;
+    if(tipe==="bs") kunci = /^b/i.test(kk)?"Benar":/^s/i.test(kk)?"Salah":"";
+    else { const huruf=kk.toUpperCase().split(/[,;\s]+/).filter(Boolean).map(h=>opsi[h.charCodeAt(0)-65]).filter(Boolean); kunci = tipe==="pgk"?huruf:(huruf[0]||""); }
+    if(opsi.length<2 || (tipe==="pgk"?!kunci.length:!kunci)) salah.push(i+2);
+    hasil.push({bab:String(r[0]).trim(),subbab:String(r[1]).trim(),tipe,materi:String(r[3]),teks:String(r[4]),opsi,kunci,bobot:+r[11]||1,pembahasan:String(r[12])}); });
+  if(!hasil.length) return notif("Tidak ada soal di file. Pakai template yang disediakan.");
+  if(salah.length) return notif(`Baris ${salah.slice(0,8).join(", ")}${salah.length>8?"…":""} belum lengkap (opsi/kunci). Perbaiki lalu unggah lagi.`);
+  if(!confirm(`${hasil.length} soal siap masuk ke bank mapel ini. Lanjutkan?`)) return;
+  const r=await rpc("p_bank_impor",{p_token:token,p_mapel:bankMapel,p_bab:"",p_subbab:"",p_soal:hasil}); notif(`${r.jumlah} soal masuk bank`); hlmBank(); }); }
+
+/* ===================== TAB SOAL DI UJIAN: pilih dari bank ===================== */
+let fUj={bab:"",sub:"",tipe:"",q:""}, pilihUj=null, bankUj=[];
+async function tabSoal(){
+  const terkunci=(U.link||[]).some(l=>l.peserta>0);
+  bankUj = await coba(()=>rpc("p_bank_list",{p_token:token,p_mapel:U.mapel_id})) || [];
+  if(pilihUj===null || pilihUj._u!==ujianKini){ pilihUj=new Set(U.soal.map(s=>s.bank_id).filter(Boolean)); pilihUj._u=ujianKini; }
+  const lepas=U.soal.filter(s=>!s.bank_id).length;
+  $("#tabIsi").innerHTML = `${terkunci?`<div class="kartu" style="border-color:#5a4a14;color:var(--kuning)">Sudah ada siswa yang mengerjakan — pilihan soal terkunci agar nilai tetap adil.</div>`:""}
+    <div class="kartu"><div class="baris" style="justify-content:space-between"><div><h2 style="margin:0">Pilih soal dari Bank Soal</h2>
+      <div class="redup">Mapel ini punya ${bankUj.length} soal di bank. Soal yang dicentang disalin ke ujian (perubahan di bank sesudahnya tidak mengubah ujian ini).${lepas?` <b style="color:var(--kuning)">${lepas} soal lama ujian ini belum ada di bank dan akan diganti saat menyimpan.</b>`:""}</div></div>
+      <div class="baris"><button id="uPv">👁 Pratinjau naskah (simulasi siswa)</button><button class="utama" id="uSimpan" ${terkunci?"disabled":""}>Simpan Pilihan Soal</button></div></div>
+      ${U.paket?`<div class="chip biru" style="margin-top:10px">Paket acak aktif: tiap siswa mendapat ${U.paket} soal acak dari soal terpilih.</div>`:""}</div>
+    <div class="kartu" id="uDaftar"></div>
+    <div class="kartu redup">Belum ada soalnya? Buat dulu di menu <a href="#" id="keBank" style="color:var(--aksen)">Bank Soal</a>.</div>`;
+  $("#keBank").onclick=e=>{ e.preventDefault(); bankMapel=U.mapel_id; halaman="bank"; ujianKini=null; tampilApp(); };
+  $("#uPv").onclick=()=>{ const d=bankUj.filter(s=>pilihUj.has(s.id)); if(!d.length) return notif("Belum ada soal dipilih."); pratinjau(d,"Pratinjau naskah ujian",false); };
+  $("#uSimpan").onclick=()=>coba(async()=>{ if(!pilihUj.size) return notif("Pilih minimal satu soal.");
+    if(U.paket && U.paket>pilihUj.size) return notif(`Paket acak ${U.paket} soal, tapi baru ${pilihUj.size} soal dipilih.`);
+    const r=await rpc("p_ujian_pilih_soal",{p_token:token,p_ujian:ujianKini,p_ids:[...pilihUj]}); notif(`${r.jumlah} soal tersimpan di ujian`); pilihUj=null; hlmUjian(); });
+  gambarPilihUj(terkunci);
+}
+function gambarPilihUj(terkunci, hanyaTabel){
+  const box=$("#uDaftar"); if(!box) return;
+  const unit=satuanBank(bankUj).filter(u=>u.soal.some(s=>cocokFilter(s,fUj)));
+  const tampil=unit.reduce((a,u)=>a+u.soal.length,0);
+  const tabel=unit.map(u=>{ const s0=u.soal[0], cek=u.soal.some(s=>pilihUj.has(s.id));
+    return `<label class="bItem" style="cursor:pointer;color:var(--teks);margin:0"><input type="checkbox" class="uCek" data-id="${s0.id}" ${cek?"checked":""} ${terkunci?"disabled":""} style="width:auto;margin-top:4px">
+      <div style="flex:1;min-width:0"><div class="baris" style="gap:6px;margin-bottom:4px">${u.grup?`<span class="chip biru">Paralel • ${u.soal.length} soal</span>`:`<span class="chip">${NAMA_TIPE[s0.tipe]}</span>`}<span class="chip">${esc(s0.bab||"Belum dikategorikan")}${s0.subbab?" › "+esc(s0.subbab):""}</span></div>
+      ${u.soal.map((s,k)=>`<div>${u.grup?`<b>${k+1}.</b> `:""}${esc(ringkas(s.teks))} <span class="redup">• ${s.bobot} poin</span></div>`).join("")}</div></label>`; }).join("") || '<div class="redup">Tidak ada soal yang cocok.</div>';
+  const info=`${tampil} soal tampil • <b>${pilihUj.size} dipilih</b> (total ${bankUj.filter(s=>pilihUj.has(s.id)).reduce((a,s)=>a+ +s.bobot,0)} poin)`;
+  if(hanyaTabel){ box.querySelector("#uTabel").innerHTML=tabel; box.querySelector("#uInfo").innerHTML=info; }
+  else box.innerHTML = filterHtml(bankUj,fUj) + `<div class="baris" style="justify-content:space-between;margin-bottom:8px"><span class="redup" id="uInfo">${info}</span>
+    <div class="baris"><button class="kecil" id="uSemua" ${terkunci?"disabled":""}>Pilih semua yang tampil</button><button class="kecil" id="uKosong" ${terkunci?"disabled":""}>Kosongkan pilihan</button></div></div><div id="uTabel">${tabel}</div>`;
+  pasangFilter(box,fUj,(t)=>gambarPilihUj(terkunci,t));
+  box.querySelectorAll(".uCek").forEach(c=>c.onchange=()=>{ const u=satuanBank(bankUj).find(x=>x.soal[0].id===c.dataset.id); u.soal.forEach(s=>c.checked?pilihUj.add(s.id):pilihUj.delete(s.id)); gambarPilihUj(terkunci,true); });
+  if(hanyaTabel) return;
+  $("#uSemua").onclick=()=>{ unit.forEach(u=>u.soal.forEach(s=>pilihUj.add(s.id))); gambarPilihUj(terkunci); };
+  $("#uKosong").onclick=()=>{ pilihUj.clear(); pilihUj._u=ujianKini; gambarPilihUj(terkunci); };
 }
 
 /* ---------- Link kelas ---------- */
