@@ -18,7 +18,7 @@ async function ai(body){
   const r=await fetch(`${SB_URL}/functions/v1/ai-soal`,{method:"POST",headers:{apikey:SB_KEY,Authorization:`Bearer ${SB_KEY}`,"Content-Type":"application/json"},body:JSON.stringify({token,...body})});
   const d=await r.json().catch(()=>({error:"GAGAL"}));
   if(!r.ok||d.error){
-    const m={AI_BELUM_AKTIF:"Fitur AI belum aktif: kunci OpenAI belum disimpan di Supabase.",KUOTA_AI_HABIS:"Kuota hari ini sudah terpakai (Buat Soal AI: 1x per hari per guru). Coba lagi besok.",SESI_TIDAK_VALID:"Sesi berakhir, silakan masuk lagi.",OPENAI_GAGAL:"OpenAI menolak permintaan: "+(d.detail||"")};
+    const m={AI_BELUM_AKTIF:"Fitur AI belum aktif: kunci OpenAI belum disimpan di Supabase.",KUOTA_AI_HABIS:"Kuota hari ini sudah terpakai (Buat Soal AI 1x/hari, Impor Word/PDF 3x/hari). Coba lagi besok.",SESI_TIDAK_VALID:"Sesi berakhir, silakan masuk lagi.",OPENAI_GAGAL:"OpenAI menolak permintaan: "+(d.detail||"")};
     throw new Error(m[d.error]||"AI gagal: "+(d.detail||d.error||r.status));
   }
   return d;
@@ -53,7 +53,54 @@ hlmBank=async function(){
   const baris=document.querySelector("#bBaru")?.parentElement; if(!baris||baris.querySelector("#bAI")) return;
   const b=document.createElement("button"); b.id="bAI"; b.className="aiBtn"; b.textContent="✨ Buat Soal dengan AI";
   baris.insertBefore(b,baris.children[2]); b.onclick=buatAI;
+  const c=document.createElement("button"); c.id="bDok"; c.className="aiBtn"; c.textContent="📄 Impor Word/PDF (AI)";
+  baris.insertBefore(c,b.nextSibling); c.onclick=imporDok;
 };
+
+function normal(r){ return (r.soal||[]).map(s=>{ const tipe=["pg","pgk","bs"].includes(s.tipe)?s.tipe:"pg"; const opsi=tipe==="bs"?["Benar","Salah"]:(s.opsi||[]).map(String);
+  let kunci=tipe==="pgk"?[].concat(s.kunci||[]).filter(k=>opsi.includes(k)):(opsi.includes(s.kunci)?s.kunci:""); if(tipe==="bs") kunci=/^b/i.test(String(s.kunci))?"Benar":/^s/i.test(String(s.kunci))?"Salah":"";
+  return {tipe,materi:s.materi||"",teks:s.teks||"",opsi,kunci,bobot:1,pembahasan:s.pembahasan||"",tebak:!!s.kunci_ditebak}; }).filter(s=>s.teks&&s.opsi.length>=2); }
+function muatJS(url,cek){ return cek() ? Promise.resolve() : new Promise((ok,gagal)=>{ const x=document.createElement("script"); x.src=url; x.onload=ok; x.onerror=()=>gagal(new Error("Gagal memuat pembaca file")); document.head.appendChild(x); }); }
+async function bacaFile(f){
+  const n=f.name.toLowerCase();
+  if(n.endsWith(".docx")){ await muatJS("https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js",()=>window.mammoth);
+    return (await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value; }
+  if(n.endsWith(".pdf")){ await muatJS("https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js",()=>window.pdfjsLib);
+    pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+    const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise; let t="";
+    for(let i=1;i<=pdf.numPages;i++){ const c=await (await pdf.getPage(i)).getTextContent(); let y=null;
+      c.items.forEach(it=>{ const yy=it.transform[5]; if(y!==null&&Math.abs(yy-y)>2) t+="\n"; t+=it.str; y=yy; }); t+="\n"; }
+    return t; }
+  if(n.endsWith(".txt")) return await f.text();
+  throw new Error("Format belum didukung. Pakai .docx, .pdf, atau .txt (file .doc lama: simpan ulang sebagai .docx).");
+}
+function tampilHasil(el,hasil,tutup){
+  const tebak=hasil.filter(s=>s.tebak||(s.tipe==="pgk"?!s.kunci.length:!s.kunci)).length;
+  el.querySelector("#aInfo").innerHTML=`${hasil.length} soal terbaca.`+(tebak?` <b style="color:var(--kuning)">${tebak} soal kuncinya tidak ada di file — ditandai ⚠, periksa sebelum menyimpan.</b>`:"")+" Centang yang ingin disimpan.";
+  el.querySelector("#aHasil").innerHTML=hasil.map((s,i)=>{ const kosong=s.tipe==="pgk"?!s.kunci.length:!s.kunci;
+    return `<label class="baris" style="align-items:flex-start;color:var(--teks);margin:0"><input type="checkbox" class="aCek" data-i="${i}" ${kosong?"":"checked"} style="width:auto;margin-top:16px"><div style="flex:1">${(s.tebak||kosong)?`<div class="chip kuning" style="margin-bottom:4px">⚠ ${kosong?"kunci kosong — edit setelah disimpan":"kunci ditebak AI"}</div>`:""}${htmlSoalSiswa(s,i+1,true)}</div></label>`; }).join("")
+    +(hasil.length?`<button class="utama" id="aSimpan">Simpan soal tercentang ke Bank</button>`:"");
+  rumus(el.querySelector("#aHasil"));
+  const sv=el.querySelector("#aSimpan"); if(sv) sv.onclick=()=>coba(async()=>{ const pilih=[...el.querySelectorAll(".aCek:checked")].map(c=>hasil[+c.dataset.i]); if(!pilih.length) return notif("Centang minimal satu.");
+    if(pilih.some(s=>s.tipe==="pgk"?!s.kunci.length:!s.kunci)) return notif("Ada soal tercentang yang belum punya kunci. Hilangkan centangnya atau buat ulang.");
+    const r2=await rpc("p_bank_impor",{p_token:token,p_mapel:bankMapel,p_bab:el.querySelector("#eBab").value.trim(),p_subbab:el.querySelector("#eSub").value.trim(),p_soal:pilih.map(({tebak,...x})=>x)});
+    notif(`${r2.jumlah} soal masuk bank`); tutup(); hlmBank(); });
+}
+function imporDok(){
+  const {el,tutup}=modal("📄 Impor Soal dari Word / PDF (AI)",`<div class="redup">Unggah file soal (.docx, .pdf, atau .txt). AI membaca dan menyusunnya jadi soal lengkap: teks, opsi, kunci, dan pembahasan bila ada. Kunci diambil dari file (tanda *, huruf tebal tidak terbaca — tulis "Kunci: B" atau tabel kunci di akhir file). Bila kunci tidak ada, AI menebak dan memberi tanda ⚠.<br><b style="color:var(--kuning)">Kuota guru: 3x per hari, maksimal 40 soal per file.</b> Gambar di dalam file belum ikut — tambahkan lewat Edit setelah disimpan.</div>
+    <label>File soal</label><input type="file" id="dFile" accept=".docx,.pdf,.txt">
+    ${inputBab("","")}
+    <div class="baris" style="margin-top:14px"><button class="utama aiBtn" id="aGo">📄 Proses</button><span class="redup" id="aInfo"></span></div><div id="aHasil" style="margin-top:12px"></div>`,780);
+  el.querySelector("#aGo").onclick=async()=>{ const f=el.querySelector("#dFile").files[0]; if(!f) return notif("Pilih file dulu.");
+    const g=el.querySelector("#aGo"); g.disabled=true; const info=el.querySelector("#aInfo");
+    try{ info.textContent="Membaca file…"; const teks=(await bacaFile(f)).trim();
+      if(teks.length<30) throw new Error("Teks di file tidak terbaca. Jika PDF hasil scan/foto, ketik ulang atau simpan dari Word sebagai PDF.");
+      info.textContent="AI sedang menyusun soal (±30–120 detik)…";
+      const mp=(SAYA.mapel.find(m=>m.id==bankMapel)||{}).nama||"";
+      const r=await ai({mode:"impor",teks,mapel:mp}); tampilHasil(el,normal(r),tutup);
+    }catch(e){ info.textContent=""; notif(e.message); }
+    g.disabled=false; };
+}
 
 function buatAI(){
   const mp=(SAYA.mapel.find(m=>m.id==bankMapel)||{}).nama||"";
@@ -64,20 +111,10 @@ function buatAI(){
     <div><label>Tingkat</label><select id="aTkt"><option>mudah</option><option selected>sedang</option><option value="sulit (HOTS, analisis dan penalaran)">sulit (HOTS)</option></select></div></div>
     ${inputBab("","")}
     <div class="baris" style="margin-top:14px"><button class="utama aiBtn" id="aGo">✨ Buat</button><span class="redup" id="aInfo"></span></div><div id="aHasil" style="margin-top:12px"></div>`,780);
-  let hasil=[];
   el.querySelector("#aGo").onclick=async()=>{ const topik=el.querySelector("#aTopik").value.trim(); if(!topik) return notif("Isi topiknya dulu.");
     const g=el.querySelector("#aGo"); g.disabled=true; el.querySelector("#aInfo").textContent="AI sedang menyusun soal (±30–90 detik untuk 20 soal)…";
     try{ const r=await ai({mode:"soal",topik,mapel:mp,jumlah:+el.querySelector("#aJml").value,tipe:el.querySelector("#aTipe").value,tingkat:el.querySelector("#aTkt").value});
-      hasil=(r.soal||[]).map(s=>{ const tipe=["pg","pgk","bs"].includes(s.tipe)?s.tipe:"pg"; const opsi=tipe==="bs"?["Benar","Salah"]:(s.opsi||[]).map(String);
-        let kunci=tipe==="pgk"?[].concat(s.kunci||[]).filter(k=>opsi.includes(k)):(opsi.includes(s.kunci)?s.kunci:""); if(tipe==="bs") kunci=/^b/i.test(String(s.kunci))?"Benar":"Salah";
-        return {tipe,materi:s.materi||"",teks:s.teks||"",opsi,kunci,bobot:1,pembahasan:s.pembahasan||""}; }).filter(s=>s.teks&&s.opsi.length>=2&&(s.tipe==="pgk"?s.kunci.length:s.kunci));
-      el.querySelector("#aInfo").textContent=`${hasil.length} soal siap. Centang yang ingin disimpan.`;
-      el.querySelector("#aHasil").innerHTML=hasil.map((s,i)=>`<label class="baris" style="align-items:flex-start;color:var(--teks);margin:0"><input type="checkbox" class="aCek" data-i="${i}" checked style="width:auto;margin-top:16px"><div style="flex:1">${htmlSoalSiswa(s,i+1,true)}</div></label>`).join("")
-        +(hasil.length?`<button class="utama" id="aSimpan">Simpan soal tercentang ke Bank</button>`:"");
-      rumus(el.querySelector("#aHasil"));
-      const sv=el.querySelector("#aSimpan"); if(sv) sv.onclick=()=>coba(async()=>{ const pilih=[...el.querySelectorAll(".aCek:checked")].map(c=>hasil[+c.dataset.i]); if(!pilih.length) return notif("Centang minimal satu.");
-        const r2=await rpc("p_bank_impor",{p_token:token,p_mapel:bankMapel,p_bab:el.querySelector("#eBab").value.trim(),p_subbab:el.querySelector("#eSub").value.trim(),p_soal:pilih});
-        notif(`${r2.jumlah} soal masuk bank`); tutup(); hlmBank(); });
+      tampilHasil(el,normal(r),tutup);
     }catch(e){ el.querySelector("#aInfo").textContent=""; notif(e.message); }
     g.disabled=false; };
 }
