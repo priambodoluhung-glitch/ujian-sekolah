@@ -1,0 +1,31 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Uji beban</title></head>
+<body style="font-family:monospace;background:#111;color:#eee"><h3>Uji beban 900 siswa</h3>
+<button id="go">Mulai</button><pre id="out">siap</pre>
+<script>
+const SB="https://hillwqfnoxqqyyulxijn.supabase.co";
+const KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhpbGx3cWZub3hxcXl5dWx4aWpuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3NTYwMTAsImV4cCI6MjExMzMzMjAxMH0.Pv5PCRfFBguuo08BU__ZpRgSBi0JBHoN7euY9td_jKY";
+const N=900, BURST=60, DURASI=180;
+const st={}; function cat(k,ms,ok,err){const s=st[k]||(st[k]={n:0,gagal:0,lat:[],err:{}});s.n++;if(ok)s.lat.push(ms);else{s.gagal++;s.err[err]=(s.err[err]||0)+1;}}
+async function rpc(fn,args){const t=performance.now();try{const r=await fetch(`${SB}/rest/v1/rpc/${fn}`,{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json"},body:JSON.stringify(args)});
+const x=await r.text();const ms=performance.now()-t;if(!r.ok){cat(fn,ms,false,r.status+":"+x.slice(0,60));return null;}cat(fn,ms,true);return JSON.parse(x);}catch(e){cat(fn,performance.now()-t,false,"jaringan:"+e.message);return null;}}
+const tidur=ms=>new Promise(r=>setTimeout(r,ms));
+function q(a,p){if(!a.length)return 0;const b=[...a].sort((x,y)=>x-y);return Math.round(b[Math.min(b.length-1,Math.floor(p*b.length))]);}
+let fase="",t0=0,aktifN=0;
+function lapor(){let o=`fase: ${fase}  t=${Math.round((performance.now()-t0)/1000)}s  siswa aktif: ${aktifN}\n\n`;
+for(const[k,s]of Object.entries(st))o+=`${k.padEnd(16)} n=${String(s.n).padEnd(6)} gagal=${String(s.gagal).padEnd(5)} p50=${q(s.lat,.5)}ms p95=${q(s.lat,.95)}ms maks=${q(s.lat,.999)}ms ${s.gagal?JSON.stringify(s.err):""}\n`;
+document.getElementById("out").textContent=o;}
+async function siswa(i,akhir){await tidur(Math.random()*BURST*1000);
+const nis="LT"+String(i).padStart(4,"0");
+const m=await rpc("masuk_link",{p_kode:"BEBAN900",p_nis:nis,p_sandi:"beban-uji-900"});if(!m)return;
+const U=await rpc("mulai_ujian",{p_token:m.token,p_kode:"BEBAN900",p_perangkat:"beban-"+i});if(!U)return;
+aktifN++;
+const cek=(async()=>{while(performance.now()<akhir){await tidur(20000);await rpc("p_sisa",{p_token:m.token,p_hasil:U.hasil_id});}})();
+while(performance.now()<akhir){await tidur(15000+Math.random()*25000);
+const s=U.soal[Math.floor(Math.random()*U.soal.length)];
+await rpc("simpan_jawaban",{p_token:m.token,p_hasil:U.hasil_id,p_soal:s.id,p_jawaban:s.opsi[Math.floor(Math.random()*s.opsi.length)]});}
+await cek;
+await rpc("selesai_ujian",{p_token:m.token,p_hasil:U.hasil_id});aktifN--;}
+document.getElementById("go").onclick=async()=>{document.getElementById("go").disabled=true;t0=performance.now();fase="login serentak + ujian";
+const iv=setInterval(lapor,1000);const akhir=performance.now()+(BURST+DURASI)*1000;
+await Promise.all(Array.from({length:N},(_,k)=>siswa(k+1,akhir)));fase="SELESAI";lapor();clearInterval(iv);};
+</script></body></html>
