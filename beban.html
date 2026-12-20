@@ -25,7 +25,7 @@ const s=U.soal[Math.floor(Math.random()*U.soal.length)];
 await rpc("simpan_jawaban",{p_token:m.token,p_hasil:U.hasil_id,p_soal:s.id,p_jawaban:s.opsi[Math.floor(Math.random()*s.opsi.length)]});}
 await cek;
 await rpc("selesai_ujian",{p_token:m.token,p_hasil:U.hasil_id});aktifN--;}
-document.getElementById("go").onclick=async()=>{document.getElementById("go").disabled=true;t0=performance.now();fase="login serentak + ujian";
+document.getElementById("go").onclick=async()=>{const s=await rpc("p_simulasi_status",{});delete st.p_simulasi_status;if(!s||!s.aktif){alert("Simulasi sedang OFF. Nyalakan dulu di Panel > Perawatan.");return;}document.getElementById("go").disabled=true;t0=performance.now();fase="login serentak + ujian";
 const iv=setInterval(lapor,1000);const akhir=performance.now()+(BURST+DURASI)*1000;
 await Promise.all(Array.from({length:N},(_,k)=>siswa(k+1,akhir)));fase="SELESAI";lapor();clearInterval(iv);};
 </script></body></html>
