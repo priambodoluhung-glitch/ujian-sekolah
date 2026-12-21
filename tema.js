@@ -9,12 +9,12 @@ body{background:
   radial-gradient(ellipse 90% 60% at 10% -5%, rgba(8,120,150,.55), transparent 60%),
   radial-gradient(ellipse 90% 60% at 95% 105%, rgba(29,58,170,.55), transparent 60%),
   linear-gradient(180deg,#061527 0%,#050b1a 55%,#07123a 100%) !important;
-  background-attachment:fixed!important;min-height:100vh;display:flow-root}
+  background-attachment:scroll!important;min-height:100vh;display:flow-root}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
   background-image:linear-gradient(rgba(120,180,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(120,180,255,.035) 1px,transparent 1px);
   background-size:56px 56px}
 #app,.wadah,#atas,.atas,.lapis{position:relative;z-index:1}
-.kartu{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+
 .atas,#atas{background:rgba(5,12,28,.82)!important;backdrop-filter:blur(8px)}
 .logo66{display:block;margin:0 auto 10px;width:84px;height:auto;filter:drop-shadow(0 6px 18px rgba(34,211,238,.25))}
 .logo66k{width:26px;height:auto;vertical-align:middle;margin-right:8px}
