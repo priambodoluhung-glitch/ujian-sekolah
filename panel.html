@@ -122,10 +122,10 @@ async function mulai(){
   const perluSetup = await rpc("p_perlu_setup").catch(()=>false);
   $("#app").innerHTML = `<div class="isi" style="max-width:420px;margin-top:8vh"><div class="kartu">
     <h1>${perluSetup?"Buat Akun Admin Pertama":"Panel Ruang Ujian"}</h1>
-    <div class="redup">${perluSetup?"Belum ada admin. Akun ini memegang kendali penuh, termasuk sakelar keamanan.":"Masuk sebagai admin atau guru."}</div>
+    <div class="redup">${perluSetup?"Belum ada admin. Akun ini memegang kendali penuh, termasuk sakelar keamanan.":"Masuk sebagai admin, guru, atau siswa."}</div>
     <form id="fm">
       ${perluSetup?`<label>Nama</label><input id="fNama" required>`:""}
-      <label>Username</label><input id="fUser" required autocomplete="username">
+      <label>Username atau NIS</label><input id="fUser" required autocomplete="username">
       <label>Kata sandi</label><input id="fPw" type="password" required autocomplete="${perluSetup?"new-password":"current-password"}">
       <button class="utama" style="width:100%;margin-top:16px">${perluSetup?"Buat Admin":"Masuk"}</button>
     </form></div></div>`;
@@ -137,8 +137,21 @@ async function mulai(){
 }
 async function keluar(){ if(token) rpc("p_keluar",{p_token:token}).catch(()=>{}); token=null; try{ sessionStorage.removeItem("ru_panel_token") }catch{} clearInterval(timerMonitor); mulai(); }
 
+/* ===================== SISWA ===================== */
+async function tampilSiswa(){
+  const daftar = await coba(()=>rpc("p_ujian_siswa",{p_token:token})) || [];
+  $("#app").innerHTML = `<div class="atas"><span class="logo">Ruang Ujian</span>
+    <span style="margin-left:auto" class="redup">${esc(SAYA.nama)} • Siswa</span><button class="kecil" id="btnKeluar">Keluar</button></div>
+    <div class="isi"><h1>Ujian saya</h1>${daftar.length ? daftar.map(u=>`<div class="kartu" style="margin-bottom:10px">
+      <b>${esc(u.judul)}</b><div class="redup">${esc(u.mapel||"")} • ${u.durasi} menit</div>
+      <a class="utama" style="display:inline-block;margin-top:10px;padding:8px 16px;border-radius:8px;text-decoration:none" href="ujian.html?k=${encodeURIComponent(u.kode)}">Mulai ujian</a></div>`).join("")
+      : '<div class="kartu redup">Belum ada ujian aktif untuk kelasmu.</div>'}</div>`;
+  $("#btnKeluar").onclick = keluar;
+}
+
 /* ===================== KERANGKA ===================== */
 function tampilApp(){
+  if(SAYA.peran==="siswa") return tampilSiswa();
   const admin = SAYA.peran==="admin";
   $("#app").innerHTML = `<div class="atas"><span class="logo">Ruang Ujian</span>
     <nav>${[["ujian","Ujian"],["bank","Bank Soal"],["laporan","Laporan"],...(admin?[["siswa","Siswa"],["guru","Guru"],["mapel","Mapel"]]:[])].map(([k,n])=>`<button data-h="${k}" class="${halaman===k?"on":""}">${n}</button>`).join("")}</nav>
