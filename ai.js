@@ -18,7 +18,7 @@ async function ai(body){
   const r=await fetch(`${SB_URL}/functions/v1/ai-soal`,{method:"POST",headers:{apikey:SB_KEY,Authorization:`Bearer ${SB_KEY}`,"Content-Type":"application/json"},body:JSON.stringify({token,...body})});
   const d=await r.json().catch(()=>({error:"GAGAL"}));
   if(!r.ok||d.error){
-    const m={AI_BELUM_AKTIF:"Fitur AI belum aktif: kunci OpenAI belum disimpan di Supabase.",KUOTA_AI_HABIS:"Kuota hari ini sudah terpakai (Buat Soal AI 1x/hari, Impor Word/PDF 3x/hari). Coba lagi besok.",SESI_TIDAK_VALID:"Sesi berakhir, silakan masuk lagi.",OPENAI_GAGAL:"OpenAI menolak permintaan: "+(d.detail||"")};
+    const m={AI_BELUM_AKTIF:"Fitur AI belum aktif: kunci OpenAI belum disimpan di Supabase.",KUOTA_AI_HABIS:"Kuota hari ini sudah terpakai (Buat Soal AI 1x/hari, Impor Word/PDF 1x/hari). Coba lagi besok.",SESI_TIDAK_VALID:"Sesi berakhir, silakan masuk lagi.",OPENAI_GAGAL:"OpenAI menolak permintaan: "+(d.detail||"")};
     throw new Error(m[d.error]||"AI gagal: "+(d.detail||d.error||r.status));
   }
   return d;
@@ -201,7 +201,7 @@ function tampilHasil(el,hasil,tutup){
     notif(`${r2.jumlah} soal masuk bank`); tutup(); hlmBank(); });
 }
 function imporDok(){
-  const {el,tutup}=modal("📄 Impor Soal dari Word / PDF (AI)",`<div class="redup">Unggah file soal (.docx, .pdf, atau .txt). AI membaca dan menyusunnya jadi soal lengkap: teks, opsi, kunci, dan pembahasan bila ada. Kunci diambil dari file (tanda *, huruf tebal tidak terbaca — tulis "Kunci: B" atau tabel kunci di akhir file). Bila kunci tidak ada, AI menebak dan memberi tanda ⚠.<br><b style="color:var(--kuning)">Kuota guru: 3x per hari, maksimal 40 soal per file.</b> Tabel di file Word ikut tersusun jadi tabel; tabel di PDF disusun ulang oleh AI (periksa). Gambar belum ikut — tambahkan lewat Edit setelah disimpan.</div>
+  const {el,tutup}=modal("📄 Impor Soal dari Word / PDF (AI)",`<div class="redup">Unggah file soal (.docx, .pdf, atau .txt). AI membaca dan menyusunnya jadi soal lengkap: teks, opsi, kunci, dan pembahasan bila ada. Kunci diambil dari file (tanda *, huruf tebal tidak terbaca — tulis "Kunci: B" atau tabel kunci di akhir file). Bila kunci tidak ada, AI menebak dan memberi tanda ⚠.<br><b style="color:var(--kuning)">Kuota guru: 1x per hari, maksimal 40 soal per file.</b> Tabel di file Word ikut tersusun jadi tabel; tabel di PDF disusun ulang oleh AI (periksa). Gambar belum ikut — tambahkan lewat Edit setelah disimpan.</div>
     <label>File soal</label><input type="file" id="dFile" accept=".docx,.pdf,.txt">
     ${inputBab("","")}
     <div class="baris" style="margin-top:14px"><button class="utama aiBtn" id="aGo">📄 Proses</button><span class="redup" id="aInfo"></span></div><div id="aHasil" style="margin-top:12px"></div>`,780);
