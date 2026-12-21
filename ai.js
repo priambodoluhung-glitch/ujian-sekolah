@@ -201,7 +201,7 @@ function tampilHasil(el,hasil,tutup){
     notif(`${r2.jumlah} soal masuk bank`); tutup(); hlmBank(); });
 }
 function imporDok(){
-  const {el,tutup}=modal("📄 Impor Soal dari Word / PDF (AI)",`<div class="redup">Unggah file soal (.docx, .pdf, atau .txt). AI membaca dan menyusunnya jadi soal lengkap: teks, opsi, kunci, dan pembahasan bila ada. Kunci diambil dari file (tanda *, huruf tebal tidak terbaca — tulis "Kunci: B" atau tabel kunci di akhir file). Bila kunci tidak ada, AI menebak dan memberi tanda ⚠.<br><b style="color:var(--kuning)">Kuota guru: 1x per hari, maksimal 40 soal per file.</b> Tabel di file Word ikut tersusun jadi tabel; tabel di PDF disusun ulang oleh AI (periksa). Gambar belum ikut — tambahkan lewat Edit setelah disimpan.</div>
+  const {el,tutup}=modal("📄 Impor Soal dari Word / PDF (AI)",`<div class="redup">Unggah file soal (.docx, .pdf, atau .txt). AI membaca dan menyusunnya jadi soal lengkap: teks, opsi, kunci, dan pembahasan bila ada. Kunci diambil dari file (tanda *, huruf tebal tidak terbaca — tulis "Kunci: B" atau tabel kunci di akhir file). Bila kunci tidak ada, AI menebak dan memberi tanda ⚠.<br><b style="color:var(--kuning)">Kuota guru: 1x per hari, maksimal 40 soal per file.</b> Tabel di file Word ikut tersusun jadi tabel; tabel di PDF disusun ulang oleh AI (periksa). Gambar (PNG/JPG/GIF) di file Word ikut terbaca; gambar di PDF belum ikut — tambahkan lewat Edit setelah disimpan.</div>
     <label>File soal</label><input type="file" id="dFile" accept=".docx,.pdf,.txt">
     ${inputBab("","")}
     <div class="baris" style="margin-top:14px"><button class="utama aiBtn" id="aGo">📄 Proses</button><span class="redup" id="aInfo"></span></div><div id="aHasil" style="margin-top:12px"></div>`,780);
