@@ -63,7 +63,8 @@ hlmBank=async function(){
   baris.insertBefore(c,b.nextSibling); c.onclick=imporDok;
 };
 
-function normal(r){ return (r.soal||[]).map(s=>{ const tipe=["pg","pgk","bs"].includes(s.tipe)?s.tipe:"pg"; const opsi=tipe==="bs"?["Benar","Salah"]:(s.opsi||[]).map(String);
+function gambarTeks(t){ return String(t==null?"":t).replace(/\[\[GAMBAR(\d+)\]\]/g,(m,i)=>GAMBAR_SOAL[+i]?"[img:"+GAMBAR_SOAL[+i]+"]":""); }
+function normal(r){ return (r.soal||[]).map(s=>{ s={...s,teks:gambarTeks(s.teks),pembahasan:gambarTeks(s.pembahasan),opsi:(s.opsi||[]).map(gambarTeks)}; const tipe=["pg","pgk","bs"].includes(s.tipe)?s.tipe:"pg"; const opsi=tipe==="bs"?["Benar","Salah"]:(s.opsi||[]).map(String);
   let kunci=tipe==="pgk"?[].concat(s.kunci||[]).filter(k=>opsi.includes(k)):(opsi.includes(s.kunci)?s.kunci:""); if(tipe==="bs") kunci=/^b/i.test(String(s.kunci))?"Benar":/^s/i.test(String(s.kunci))?"Salah":"";
   return {tipe,materi:s.materi||"",teks:s.teks||"",opsi,kunci,bobot:1,pembahasan:s.pembahasan||"",tebak:!!s.kunci_ditebak}; }).filter(s=>s.teks&&s.opsi.length>=2); }
 function muatJS(url,cek){ return cek() ? Promise.resolve() : new Promise((ok,gagal)=>{ const x=document.createElement("script"); x.src=url; x.onload=ok; x.onerror=()=>gagal(new Error("Gagal memuat pembaca file")); document.head.appendChild(x); }); }
@@ -130,6 +131,29 @@ async function ommlLabelDaftar(zip,dom){
     r.appendChild(t); const pPr=p.getElementsByTagNameNS(W_NS,"pPr")[0]; if(pPr&&pPr.parentNode===p) pPr.parentNode.insertBefore(r,pPr.nextSibling); else p.insertBefore(r,p.firstChild);
     np.parentNode.removeChild(np); });
 }
+/* Gambar dalam soal Word: disimpan di GAMBAR_SOAL (data URL), di teks diberi penanda [[GAMBARn]] */
+var GAMBAR_SOAL=[];
+const GAMBAR_JENIS={png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",gif:"image/gif"};
+function ommlBytesKeURL(bytes,mime){ let bin=""; const ukr=0x8000; for(let i=0;i<bytes.length;i+=ukr) bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+ukr)); return "data:"+mime+";base64,"+btoa(bin); }
+async function ommlGambarDocx(zip,dom){
+  GAMBAR_SOAL=[];
+  const rf=zip.file("word/_rels/document.xml.rels"); const rel={};
+  if(rf){ const rd=new DOMParser().parseFromString(await rf.async("string"),"application/xml");
+    [...rd.getElementsByTagName("Relationship")].forEach(r=>rel[r.getAttribute("Id")]=r.getAttribute("Target")); }
+  const RNS="http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const cari=[...dom.getElementsByTagNameNS(W_NS,"drawing"),...dom.getElementsByTagNameNS(W_NS,"pict")].filter(e=>{ for(let a=e.parentNode;a;a=a.parentNode) if(a.localName==="Fallback") return false; return true; });
+  for(const e of cari){
+    let rid=null; const blip=e.getElementsByTagNameNS("http://schemas.openxmlformats.org/drawingml/2006/main","blip")[0];
+    if(blip) rid=blip.getAttributeNS(RNS,"embed"); else { const iv=e.getElementsByTagNameNS("urn:schemas-microsoft-com:vml","imagedata")[0]; if(iv) rid=iv.getAttributeNS(RNS,"id"); }
+    const target=rid&&rel[rid]; const ekst=(target||"").split(".").pop().toLowerCase(); const mime=GAMBAR_JENIS[ekst];
+    const berkas=target&&zip.file("word/"+target);
+    const t=dom.createElementNS(W_NS,"w:t"); t.setAttributeNS("http://www.w3.org/XML/1998/namespace","xml:space","preserve");
+    if(berkas&&mime){ const bytes=await berkas.async("uint8array");
+      GAMBAR_SOAL.push(ommlBytesKeURL(bytes,mime)); t.textContent="[[GAMBAR"+(GAMBAR_SOAL.length-1)+"]]"; }
+    else t.textContent="";
+    e.parentNode.replaceChild(t,e);
+  }
+}
 async function ommlKeDocx(buf){
   await muatJS("https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js",()=>window.JSZip);
   const zip=await JSZip.loadAsync(buf); const berkas=zip.file("word/document.xml"); if(!berkas) return buf;
@@ -139,6 +163,7 @@ async function ommlKeDocx(buf){
   daftar.forEach(e=>{ const tex=ommlKonv(e).trim(); const r=dom.createElementNS(W_NS,"w:r"), t=dom.createElementNS(W_NS,"w:t");
     t.setAttributeNS("http://www.w3.org/XML/1998/namespace","xml:space","preserve"); t.textContent="$"+tex+"$"; r.appendChild(t); e.parentNode.replaceChild(r,e); });
   await ommlLabelDaftar(zip,dom);
+  await ommlGambarDocx(zip,dom);
   zip.file("word/document.xml",new XMLSerializer().serializeToString(dom));
   return await zip.generateAsync({type:"arraybuffer"});
 }
