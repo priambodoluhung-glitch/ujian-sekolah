@@ -641,6 +641,24 @@ async function tabMonitor(){
 }
 
 /* ===================== AKUN (ADMIN) ===================== */
+/* Kata sandi siswa: acak, tanpa karakter yang mirip (0/o, 1/l/i) agar mudah dibaca dari kartu */
+function sandiAcak(n=8){ const huruf="abcdefghjkmnpqrstuvwxyz23456789"; const a=new Uint32Array(n); crypto.getRandomValues(a); return [...a].map(x=>huruf[x%huruf.length]).join(""); }
+function tampilSandiBaru(list){
+  const baris = list.map(x=>`<tr><td>${esc(x.nama)}</td><td>${esc(x.nis||"")}</td><td><b style="font-family:monospace;font-size:16px">${esc(x.sandi)}</b></td></tr>`).join("");
+  modal("Kata sandi baru", `<div class="redup" style="margin-bottom:10px">Kata sandi hanya tampil sekali. Catat atau cetak sekarang.</div>
+    <table><tr><th>Nama</th><th>NIS</th><th>Kata sandi</th></tr>${baris}</table>`, 520);
+}
+function tampilKartu(list){
+  const kartu = list.map(x=>`<div style="border:2px solid #1e3a5f;border-radius:10px;padding:12px;break-inside:avoid;background:#fff;color:#111">
+    <div style="font-size:12px;color:#555">Ruang Ujian • SMAN 66 Jakarta</div>
+    <div style="font-size:16px;font-weight:bold;margin-top:4px">${esc(x.nama)}</div>
+    <div style="font-size:13px">Kelas ${esc(x.kelas)}</div>
+    <div style="margin-top:8px;font-size:13px">Login: <b>NIS</b> ${esc(x.nis)}</div>
+    <div style="font-size:13px">Kata sandi: <b style="font-family:monospace;font-size:17px">${esc(x.sandi)}</b></div></div>`).join("");
+  modal("Kartu login siswa", `<div class="baris" style="margin-bottom:10px"><button class="utama" id="btnCetakKartu">Cetak</button><span class="redup">Kartu hanya tampil sekali. Cetak sekarang.</span></div>
+    <div id="kartuCetak" style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px">${kartu}</div>`, 820);
+  $("#btnCetakKartu").onclick=()=>window.print();
+}
 async function hlmAkun(peran){
   const d = await coba(()=>rpc("p_akun_list",{p_token:token,p_peran:peran})) || [];
   const siswa = peran==="siswa";
@@ -650,7 +668,7 @@ async function hlmAkun(peran){
       ${siswa?"Kata sandi boleh dikosongkan untuk siswa lama (tidak diubah).":"Mapel harus sudah ada di menu Mapel."}</div>
       <textarea id="aTempel" placeholder="${siswa?"X-A\t12089\tAgus Saputra\tsandi123":"bu.rina\tRina, S.Pd\tsandi123\tGeografi;Sosiologi"}"></textarea>
       <button class="utama" id="btnImpor" style="margin-top:10px">Simpan</button></div>
-    <div class="kartu" style="overflow-x:auto"><input id="aCari" placeholder="Cari nama, NIS, kelas…" style="margin-bottom:10px">
+    <div class="kartu" style="overflow-x:auto">${siswa?`<div class="baris" style="margin-bottom:10px"><select id="kKelas">${[...new Set(d.map(x=>x.kelas))].sort().map(k=>`<option>${esc(k)}</option>`).join("")}</select><button class="kecil" id="btnKartu">Buat kartu login kelas</button></div>`:""}<input id="aCari" placeholder="Cari nama, NIS, kelas…" style="margin-bottom:10px">
       <table id="tAkun"></table></div>`;
   const mapelNama = Object.fromEntries(SAYA.mapel.map(m=>[m.id,m.nama])), mapelId = Object.fromEntries(SAYA.mapel.map(m=>[m.nama.toLowerCase(),m.id]));
   const gambar = ()=>{ const q=$("#aCari").value.toLowerCase();
@@ -659,10 +677,17 @@ async function hlmAkun(peran){
         ${siswa?`<td>${esc(a.kelas)}</td><td>${esc(a.nis)}</td>`:`<td>${esc(a.username)}</td>`}<td>${esc(a.nama)}</td>
         ${siswa?"":`<td>${a.mapel.map(id=>esc(mapelNama[id]||id)).join(", ")||'<span class="redup">-</span>'}</td>`}
         <td><span class="chip ${a.aktif?"hijau":"merah"}">${a.aktif?"aktif":"nonaktif"}</span></td>
-        <td><button class="kecil" data-id="${a.id}" data-akt="${a.aktif}">${a.aktif?"Nonaktifkan":"Aktifkan"}</button></td></tr>`).join("");
+        <td><button class="kecil" data-id="${a.id}" data-akt="${a.aktif}">${a.aktif?"Nonaktifkan":"Aktifkan"}</button>${siswa?` <button class="kecil" data-reset="${a.id}" data-nama="${esc(a.nama)}" data-nis="${esc(a.nis||"")}">Reset sandi</button>`:""}</td></tr>`).join("");
     document.querySelectorAll("[data-id]").forEach(b=>b.onclick=()=>coba(async()=>{ await rpc("p_akun_nonaktif",{p_token:token,p_id:b.dataset.id,p_aktif:b.dataset.akt!=="true"}); hlmAkun(peran); }));
+    document.querySelectorAll("[data-reset]").forEach(b=>b.onclick=()=>coba(async()=>{ if(!confirm(`Reset kata sandi ${b.dataset.nama}? Kata sandi lama tidak berlaku lagi.`)) return;
+      const sandi=sandiAcak(); await rpc("p_akun_ubah",{p_token:token,p:{id:b.dataset.reset,sandi}}); tampilSandiBaru([{nama:b.dataset.nama,nis:b.dataset.nis,sandi}]); }));
   };
   $("#aCari").oninput = gambar; gambar();
+  if(siswa) $("#btnKartu").onclick = ()=>coba(async()=>{ const k=$("#kKelas").value; const sel=d.filter(a=>a.kelas===k);
+    if(!sel.length) return notif("Tidak ada siswa di kelas ini.");
+    if(!confirm(`Buat kata sandi baru untuk ${sel.length} siswa kelas ${k}? Kata sandi lama tidak berlaku lagi.`)) return;
+    const hasil=[]; for(const a of sel){ const sandi=sandiAcak(); await rpc("p_akun_ubah",{p_token:token,p:{id:a.id,sandi}}); hasil.push({nama:a.nama,kelas:a.kelas,nis:a.nis,sandi}); }
+    tampilKartu(hasil); });
   $("#btnImpor").onclick = ()=>coba(async()=>{
     const baris = $("#aTempel").value.split("\n").map(l=>l.split(l.includes("\t")?"\t":",").map(x=>x.trim())).filter(r=>r.length>=3 && r[0]);
     const data = baris.map(r=>siswa ? {peran:"siswa",kelas:r[0],nis:r[1],nama:r[2],sandi:r[3]||""}
