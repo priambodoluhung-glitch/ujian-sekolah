@@ -67,10 +67,85 @@ function normal(r){ return (r.soal||[]).map(s=>{ const tipe=["pg","pgk","bs"].in
   let kunci=tipe==="pgk"?[].concat(s.kunci||[]).filter(k=>opsi.includes(k)):(opsi.includes(s.kunci)?s.kunci:""); if(tipe==="bs") kunci=/^b/i.test(String(s.kunci))?"Benar":/^s/i.test(String(s.kunci))?"Salah":"";
   return {tipe,materi:s.materi||"",teks:s.teks||"",opsi,kunci,bobot:1,pembahasan:s.pembahasan||"",tebak:!!s.kunci_ditebak}; }).filter(s=>s.teks&&s.opsi.length>=2); }
 function muatJS(url,cek){ return cek() ? Promise.resolve() : new Promise((ok,gagal)=>{ const x=document.createElement("script"); x.src=url; x.onload=ok; x.onerror=()=>gagal(new Error("Gagal memuat pembaca file")); document.head.appendChild(x); }); }
+/* Rumus Word (OMML) -> LaTeX. mammoth membuang rumus, jadi diubah dulu jadi teks $...$ */
+const OMML_NS="http://schemas.openxmlformats.org/officeDocument/2006/math", W_NS="http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+const OMML_CHR={"∑":"\\sum","∏":"\\prod","∫":"\\int","∬":"\\iint","∮":"\\oint","̂":"\\hat","̅":"\\bar","⃗":"\\vec","̃":"\\tilde","̇":"\\dot","¯":"\\overline"};
+const OMML_SYM={"≤":"\\le ","≥":"\\ge ","≠":"\\ne ","×":"\\times ","·":"\\cdot ","∞":"\\infty ","→":"\\to ","∈":"\\in ","∪":"\\cup ","∩":"\\cap ","−":"-","°":"^\\circ ","%":"\\%","#":"\\#","&":"\\&","±":"\\pm ","π":"\\pi "};
+
+const OMML_FN=["sin","cos","tan","cot","sec","csc","log","ln","lim","max","min","det"];
+const OMML_KURUNG={"(":["(",")"],"[":["[","]"],"{":["\\{","\\}"],"|":["|","|"],"‖":["\\|","\\|"],"⟨":["\\langle","\\rangle"],"":[".","."]};
+function ommlTeks(n){ let s=""; [...n.childNodes].forEach(c=>{ if(c.nodeType===1&&c.localName==="t") s+=c.textContent; }); return s; }
+function ommlTeksFormat(t){ return t.split(/(\s+)/).map(tk=>{ if(/^\s+$/.test(tk)) return " ";
+  if(/^[A-Za-z]{2,}$/.test(tk)) return OMML_FN.includes(tk)?"\\"+tk+" ":"\\text{"+tk+"}";
+  return [...tk].map(ch=>OMML_SYM[ch]!==undefined?OMML_SYM[ch]:ch).join(""); }).join(""); }
+function ommlAnak(n,nama){ return [...n.children].filter(c=>c.localName===nama); }
+function ommlArg(n,nama){ const c=ommlAnak(n,nama)[0]; return c?ommlKonv(c):""; }
+function ommlKonv(n){
+  const k=n.localName;
+  if(["oMath","oMathPara","e","num","den","sub","sup","deg","fName","lim","box","phant","groupChr","borderBox"].includes(k))
+    return [...n.children].map(c=>ommlKonv(c)).join("");
+  if(k==="r") return ommlTeksFormat(ommlTeks(n));
+  if(k==="f") return "\\frac{"+ommlArg(n,"num")+"}{"+ommlArg(n,"den")+"}";
+  if(k==="sSup") return "{"+ommlArg(n,"e")+"}^{"+ommlArg(n,"sup")+"}";
+  if(k==="sSub") return "{"+ommlArg(n,"e")+"}_{"+ommlArg(n,"sub")+"}";
+  if(k==="sSubSup") return "{"+ommlArg(n,"e")+"}_{"+ommlArg(n,"sub")+"}^{"+ommlArg(n,"sup")+"}";
+  if(k==="sPre") return "{}_{"+ommlArg(n,"sub")+"}^{"+ommlArg(n,"sup")+"}{"+ommlArg(n,"e")+"}";
+  if(k==="rad"){ const d=ommlArg(n,"deg"), e=ommlArg(n,"e"); return d?"\\sqrt["+d+"]{"+e+"}":"\\sqrt{"+e+"}"; }
+  if(k==="d"){ const pr=ommlAnak(n,"dPr")[0]; const get=(nm,bw)=>{ const x=pr&&ommlAnak(pr,nm)[0]; const v=x?x.getAttributeNS(OMML_NS,"val"):null; return v===null?bw:v; };
+    const b=get("begChr","("), en=get("endChr",")"), sep=get("sepChr",",");
+    const isi=ommlAnak(n,"e").map(c=>ommlKonv(c)).join(sep===""?"":sep);
+    const kb=OMML_KURUNG[b]||[b,b], ka=OMML_KURUNG[en]||[en,en];
+    return "\\left"+kb[0]+" "+isi+" \\right"+ka[1]; }
+  if(k==="func"){ const nm=ommlArg(n,"fName").trim(); const pn=OMML_FN.includes(nm)?"\\"+nm:"\\operatorname{"+nm+"}";
+    return pn+" "+ommlArg(n,"e"); }
+  if(k==="nary"){ const pr=ommlAnak(n,"naryPr")[0]; const chr=pr&&ommlAnak(pr,"chr")[0]; const c=chr?chr.getAttributeNS(OMML_NS,"val"):"∫";
+    const op=OMML_CHR[c]||"\\int"; const sub=ommlArg(n,"sub"), sup=ommlArg(n,"sup");
+    return op+(sub?"_{"+sub+"}":"")+(sup?"^{"+sup+"}":"")+" "+ommlArg(n,"e"); }
+  if(k==="limLow"){ const e=ommlArg(n,"e"), lim=ommlArg(n,"lim"); return e==="\\lim"||e==="lim"?"\\lim_{"+lim+"}":e+"_{"+lim+"}"; }
+  if(k==="limUpp") return ommlArg(n,"e")+"^{"+ommlArg(n,"lim")+"}";
+  if(k==="bar") return "\\overline{"+ommlArg(n,"e")+"}";
+  if(k==="acc"){ const pr=ommlAnak(n,"accPr")[0]; const ch=pr&&ommlAnak(pr,"chr")[0]; const c=ch?ch.getAttributeNS(OMML_NS,"val"):"̂"; return (OMML_CHR[c]||"\\hat")+"{"+ommlArg(n,"e")+"}"; }
+  if(k==="eqArr") return "\\begin{aligned}"+ommlAnak(n,"e").map(c=>ommlKonv(c)).join(" \\\\ ")+"\\end{aligned}";
+  if(k==="m") return "\\begin{pmatrix}"+ommlAnak(n,"mr").map(r=>ommlAnak(r,"e").map(c=>ommlKonv(c)).join(" & ")).join(" \\\\ ")+"\\end{pmatrix}";
+  return "";
+}
+/* Nomor otomatis Word (1., A., a., i.) dijadikan teks biasa agar terbaca pembaca impor */
+function ommlFmt(n,f){ if(f==="upperLetter") return String.fromCharCode(64+((n-1)%26+1)); if(f==="lowerLetter") return String.fromCharCode(96+((n-1)%26+1));
+  if(f==="upperRoman"||f==="lowerRoman"){ const r=[[1000,"M"],[900,"CM"],[500,"D"],[400,"CD"],[100,"C"],[90,"XC"],[50,"L"],[40,"XL"],[10,"X"],[9,"IX"],[5,"V"],[4,"IV"],[1,"I"]]; let x=n,o=""; r.forEach(([v,t])=>{ while(x>=v){o+=t;x-=v;} }); return f==="lowerRoman"?o.toLowerCase():o; }
+  return String(n); }
+async function ommlLabelDaftar(zip,dom){
+  const nf=zip.file("word/numbering.xml"); if(!nf) return;
+  const nd=new DOMParser().parseFromString(await nf.async("string"),"application/xml");
+  const abs={}; [...nd.getElementsByTagNameNS(W_NS,"abstractNum")].forEach(a=>{ const lv={}; [...a.getElementsByTagNameNS(W_NS,"lvl")].forEach(l=>{ const g=(t)=>{ const x=l.getElementsByTagNameNS(W_NS,t)[0]; return x?x.getAttributeNS(W_NS,"val"):null; };
+    lv[+l.getAttributeNS(W_NS,"ilvl")]={fmt:g("numFmt")||"decimal",start:+(g("start")||1),text:g("lvlText")||""}; }); abs[a.getAttributeNS(W_NS,"abstractNumId")]=lv; });
+  const numAbs={}; [...nd.getElementsByTagNameNS(W_NS,"num")].forEach(n=>{ const a=n.getElementsByTagNameNS(W_NS,"abstractNumId")[0]; numAbs[n.getAttributeNS(W_NS,"numId")]=a?a.getAttributeNS(W_NS,"val"):null; });
+  const cnt={};
+  [...dom.getElementsByTagNameNS(W_NS,"p")].forEach(p=>{ const np=p.getElementsByTagNameNS(W_NS,"numPr")[0]; if(!np) return;
+    const idv=np.getElementsByTagNameNS(W_NS,"numId")[0], ilv=np.getElementsByTagNameNS(W_NS,"ilvl")[0];
+    const id=idv?idv.getAttributeNS(W_NS,"val"):null; if(!id||id==="0") return; const lvl=ilv?+ilv.getAttributeNS(W_NS,"val"):0;
+    const lv=(abs[numAbs[id]]||{})[lvl]; if(!lv||lv.fmt==="bullet"||lv.fmt==="none") return;
+    const c=cnt[id]=cnt[id]||[]; c[lvl]=(c[lvl]??lv.start-1)+1; for(let j=lvl+1;j<9;j++) c[j]=undefined;
+    let label=lv.text.replace(/%(\d)/g,(m,k)=>{ const L=(abs[numAbs[id]]||{})[+k-1]||{fmt:"decimal",start:1}; return ommlFmt(c[+k-1]??L.start,L.fmt); });
+    const r=dom.createElementNS(W_NS,"w:r"), t=dom.createElementNS(W_NS,"w:t"); t.setAttributeNS("http://www.w3.org/XML/1998/namespace","xml:space","preserve"); t.textContent=label+" ";
+    r.appendChild(t); const pPr=p.getElementsByTagNameNS(W_NS,"pPr")[0]; if(pPr&&pPr.parentNode===p) pPr.parentNode.insertBefore(r,pPr.nextSibling); else p.insertBefore(r,p.firstChild);
+    np.parentNode.removeChild(np); });
+}
+async function ommlKeDocx(buf){
+  await muatJS("https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js",()=>window.JSZip);
+  const zip=await JSZip.loadAsync(buf); const berkas=zip.file("word/document.xml"); if(!berkas) return buf;
+  const dom=new DOMParser().parseFromString(await berkas.async("string"),"application/xml");
+  const daftar=[...dom.getElementsByTagNameNS(OMML_NS,"oMathPara"), ...dom.getElementsByTagNameNS(OMML_NS,"oMath")]
+    .filter(e=>e.localName==="oMathPara"||e.parentNode.namespaceURI!==OMML_NS);
+  daftar.forEach(e=>{ const tex=ommlKonv(e).trim(); const r=dom.createElementNS(W_NS,"w:r"), t=dom.createElementNS(W_NS,"w:t");
+    t.setAttributeNS("http://www.w3.org/XML/1998/namespace","xml:space","preserve"); t.textContent="$"+tex+"$"; r.appendChild(t); e.parentNode.replaceChild(r,e); });
+  await ommlLabelDaftar(zip,dom);
+  zip.file("word/document.xml",new XMLSerializer().serializeToString(dom));
+  return await zip.generateAsync({type:"arraybuffer"});
+}
 async function bacaFile(f){
   const n=f.name.toLowerCase();
   if(n.endsWith(".docx")){ await muatJS("https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js",()=>window.mammoth);
-    const html=(await mammoth.convertToHtml({arrayBuffer:await f.arrayBuffer()})).value;
+    const html=(await mammoth.convertToHtml({arrayBuffer:await ommlKeDocx(await f.arrayBuffer())})).value;
     const doc=new DOMParser().parseFromString(html,"text/html"), out=[];
     const tks=n=>n.textContent.replace(/\s+/g," ").trim();
     doc.body.childNodes.forEach(n=>{ if(n.nodeName==="TABLE"){ const rows=[...n.querySelectorAll("tr")].map(tr=>"| "+[...tr.children].map(c=>tks(c).replace(/\|/g,"/")).join(" | ")+" |");
