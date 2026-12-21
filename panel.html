@@ -685,11 +685,15 @@ async function lapRekap(){
       if(n.status==="mengerjakan") return {t:"…",c:"biru"}; return {t:(n.nilai??"-")+(n.ditahan?" ⏸":""),c:n.ditahan?"kuning":""}; };
     const rata = s=>{ const v=R.ujian.map(u=>s.nilai[u.id]&&s.nilai[u.id].nilai).filter(x=>x!=null).map(Number); return v.length?(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1):"-"; };
     $("#rHasil").innerHTML = `<div class="kartu" style="overflow-x:auto"><div class="baris" style="justify-content:space-between;margin-bottom:8px">
-      <span class="redup">${R.siswa.length} siswa • ✕ dikeluarkan • ⏸ nilai ditahan • - belum ikut</span><button class="kecil" id="rCsv">Unduh CSV</button></div>
+      <span class="redup">${R.siswa.length} siswa • ✕ dikeluarkan • ⏸ nilai ditahan • - belum ikut</span><button class="kecil" id="rCsv">Unduh Excel (.xlsx)</button></div>
       <table><tr><th>Kelas</th><th>NIS</th><th>Nama</th>${R.ujian.map(u=>`<th title="${esc(u.mapel)}">${esc(u.judul)}</th>`).join("")}<th>Rata-rata</th></tr>
       ${R.siswa.map(s=>`<tr><td>${esc(s.kelas)}</td><td>${esc(s.nis)}</td><td>${esc(s.nama)}</td>${R.ujian.map(u=>{const x=sel(s,u);return `<td><span class="${x.c?"chip "+x.c:""}">${esc(x.t)}</span></td>`}).join("")}<td><b>${rata(s)}</b></td></tr>`).join("")}</table></div>`;
-    $("#rCsv").onclick = ()=>unduhCsv("rekap-nilai",[["Kelas","NIS","Nama",...R.ujian.map(u=>`${u.mapel} - ${u.judul}`),"Rata-rata"],
-      ...R.siswa.map(s=>[s.kelas,s.nis,s.nama,...R.ujian.map(u=>s.nilai[u.id]?(s.nilai[u.id].nilai??""):""),rata(s)])]);
+    $("#rCsv").onclick = ()=>coba(async()=>{ await muatXLSX();
+      const aoa=[["Kelas","NIS","Nama",...R.ujian.map(u=>`${u.mapel} - ${u.judul}`),"Rata-rata"],
+        ...R.siswa.map(s=>[s.kelas,s.nis,s.nama,...R.ujian.map(u=>{ const n=s.nilai[u.id]; return n&&n.nilai!=null?Number(n.nilai):""; }),rata(s)==="-"?"":Number(rata(s))])];
+      const ws=XLSX.utils.aoa_to_sheet(aoa);
+      ws["!cols"]=aoa[0].map((h,i)=>({wch:i===2?28:Math.max(10,Math.min(32,String(h).length+2))}));
+      const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,"Rekap"); XLSX.writeFile(wb,"rekap-nilai.xlsx"); });
   });
 }
 async function lapRiwayat(){
