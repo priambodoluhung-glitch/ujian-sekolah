@@ -739,9 +739,24 @@ async function lapLog(){
 /* ===================== MAPEL (ADMIN) ===================== */
 function hlmMapel(){
   $("#isi").innerHTML = `<h1>Mata Pelajaran</h1><div class="kartu"><div class="baris"><input id="mNama" placeholder="mis. Geografi" style="flex:1"><button class="utama" id="btnMapel">Tambah</button></div>
-    <div style="margin-top:14px">${SAYA.mapel.map(m=>`<span class="chip" style="margin:4px">${esc(m.nama)}</span>`).join("")||'<span class="redup">Belum ada mapel.</span>'}</div></div>`;
+    <div style="margin-top:14px">${SAYA.mapel.map(m=>`<button class="chip mapelChip" data-id="${m.id}" style="margin:4px;cursor:pointer">${esc(m.nama)}</button>`).join("")||'<span class="redup">Belum ada mapel.</span>'}</div></div>
+    <div id="mapelDetail" style="margin-top:14px"></div>`;
   $("#btnMapel").onclick = ()=>coba(async()=>{ if(!$("#mNama").value.trim()) return; await rpc("p_mapel_simpan",{p_token:token,p_nama:$("#mNama").value});
     SAYA = await rpc("p_saya",{p_token:token}); notif("Mapel ditambahkan"); hlmMapel(); });
+  document.querySelectorAll(".mapelChip").forEach(b=>b.onclick=()=>coba(()=>tampilMapel(b.dataset.id)));
+}
+async function tampilMapel(id){
+  const [U,G]=await Promise.all([rpc("p_ujian_list",{p_token:token}), rpc("p_akun_list",{p_token:token,p_peran:"guru"})]);
+  const m=SAYA.mapel.find(x=>x.id==id); if(!m) return;
+  const ujian=(U||[]).filter(u=>u.mapel_id==id), aktif=ujian.filter(u=>u.aktif);
+  const guru=(G||[]).filter(g=>(g.mapel||[]).some(x=>x==id));
+  const tabelUjian = aktif.length ? `<div style="overflow-x:auto"><table><tr><th>Judul</th><th>Jenis</th><th>Semester</th><th>Soal</th><th>Peserta</th><th>Sedang mengerjakan</th></tr>
+      ${aktif.map(u=>`<tr><td><b>${esc(u.judul)}</b></td><td>${esc(u.jenis||"-")}</td><td>${esc(u.semester||"-")} ${esc(u.tahun_ajaran||"")}</td><td>${u.soal}</td><td>${u.peserta}</td><td>${u.mengerjakan}</td></tr>`).join("")}</table></div>`
+    : '<div class="redup">Tidak ada ujian aktif di mapel ini.</div>';
+  const daftarGuru = guru.length ? guru.map(g=>`<span class="chip" style="margin:3px">${esc(g.nama)}</span>`).join("") : '<div class="redup">Belum ada guru yang ditugaskan.</div>';
+  $("#mapelDetail").innerHTML = `<div class="kartu"><h2>${esc(m.nama)}</h2>
+    <h3>Ujian aktif (${aktif.length} dari ${ujian.length} ujian)</h3>${tabelUjian}
+    <h3 style="margin-top:14px">Guru pengajar (${guru.length})</h3><div>${daftarGuru}</div></div>`;
 }
 
 mulai();
