@@ -22,10 +22,24 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
 @media(max-width:760px){.atas{flex-wrap:wrap!important;row-gap:8px}.atas nav{order:3;width:100%;flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.atas nav::-webkit-scrollbar{display:none}.atas nav button{flex:0 0 auto}}
 .judul66 .kecil{font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--redup)}
 .judul66 .besar{font-size:22px;font-weight:800;letter-spacing:.04em}
+.masuk66{padding-top:26px}
+.kop-judul{text-align:center;margin-bottom:22px}
+.logo-lingkar{width:124px;height:124px;margin:0 auto 14px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 10px rgba(34,211,238,.08),0 0 40px rgba(34,211,238,.35)}
+.logo-lingkar img{width:104px;height:auto;margin:0}
+.kop-judul .kecil{font-size:13px;letter-spacing:.35em;color:#5ccbe0;text-transform:uppercase}
+.kop-judul .besar{font-size:30px;font-weight:800;letter-spacing:.02em;color:#fff;margin-top:4px}
+.kop-judul .besar span{color:#38d8f5}
+.masuk66 #fUser,.masuk66 #fPw{height:50px;border-radius:14px;padding-left:46px;background-repeat:no-repeat;background-position:16px center;background-size:20px 20px;background-color:rgba(5,12,28,.6)}
+.masuk66 #fUser{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%2394a3b8' stroke-width='2' viewBox='0 0 24 24'><rect x='3' y='5' width='18' height='14' rx='2'/><path d='M3 7l9 6 9-6'/></svg>")}
+.masuk66 #fPw{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%2394a3b8' stroke-width='2' viewBox='0 0 24 24'><rect x='5' y='11' width='14' height='10' rx='2'/><path d='M8 11V8a4 4 0 0 1 8 0v3'/></svg>")}
+.masuk66 button.utama{height:52px;border-radius:14px;font-size:17px;font-weight:700;background:linear-gradient(90deg,#22d3ee,#0ea5e9);color:#04121f}
+.masuk66 button.utama::after{content:" \\2192"}
+@media(max-width:560px){.logo66{width:60px;margin-bottom:6px}.judul66 .kecil{font-size:11px;letter-spacing:.12em}.judul66 .besar{font-size:18px;line-height:1.3}.judul66{margin-bottom:2px}}
 `;
 document.head.appendChild(st);
 // ikon tab
 const fav=document.createElement("link"); fav.rel="icon"; fav.href=LOGO; document.head.appendChild(fav);
+const kopMasuk='<div class="kop-judul"><div class="logo-lingkar"><img src="'+LOGO+'" alt="Logo SMA Negeri 66 Jakarta"></div><div class="kecil">Ruang Ujian</div><div class="besar">SMAN 66 <span>JAKARTA</span></div></div>';
 const kop='<img class="logo66" src="'+LOGO+'" alt="Logo SMA Negeri 66 Jakarta"><div class="judul66"><div class="kecil">Ruang Ujian</div><div class="besar">SMAN 66 JAKARTA</div></div>';
 
 /* Halaman siswa */
@@ -44,10 +58,17 @@ if(app){
     const lg=app.querySelector(".atas .logo");
     if(lg && !lg.querySelector(".logo66k")){ lg.innerHTML='<img class="logo66k" src="'+LOGO+'" alt="">SMAN 66'; lg.style.whiteSpace="nowrap"; lg.title="Ruang Ujian SMAN 66 Jakarta"; }
     const h=app.querySelector(".isi .kartu > h1");
-    if(h && !app.querySelector(".logo66") && /Panel Ruang Ujian|Admin Pertama/.test(h.textContent)){
-      h.insertAdjacentHTML("beforebegin",kop);
-      if(/Panel Ruang Ujian/.test(h.textContent)) h.textContent="Panel Guru & Admin";
-      h.style.fontSize="17px"; h.style.textAlign="center";
+    if(h && !app.querySelector(".kop-judul,.logo66") && /Panel Ruang Ujian|Admin Pertama/.test(h.textContent)){
+      const kartu=h.closest(".kartu");
+      if(/Panel Ruang Ujian/.test(h.textContent)){
+        kartu.classList.add("masuk66");
+        h.insertAdjacentHTML("beforebegin",kopMasuk);
+        h.style.display="none";
+        const r=h.nextElementSibling; if(r && r.classList.contains("redup")) r.style.display="none";
+      }else{
+        h.insertAdjacentHTML("beforebegin",kop);
+        h.style.fontSize="17px"; h.style.textAlign="center";
+      }
     }
   };
   new MutationObserver(hias).observe(app,{childList:true,subtree:false});
