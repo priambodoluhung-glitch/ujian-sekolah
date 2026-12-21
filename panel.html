@@ -353,7 +353,7 @@ function gambarBank(hanyaTabel){
   if(hanyaTabel){ box.querySelector("#bTabel").innerHTML=tabel; box.querySelector("#bInfo").textContent=`Menampilkan ${jmlTampil} dari ${BANK.length} soal • ${pilihBank.size} dipilih`; }
   else box.innerHTML = filterHtml(BANK,fBank) + `<div class="baris" style="justify-content:space-between;margin-bottom:8px">
       <span class="redup" id="bInfo">Menampilkan ${jmlTampil} dari ${BANK.length} soal • ${pilihBank.size} dipilih</span>
-      <div class="baris"><button class="kecil" id="bSemua">Pilih semua yang tampil</button><button class="kecil" id="bBab">Atur bab terpilih</button><button class="kecil" id="bPv">Pratinjau terpilih</button><button class="kecil bahaya" id="bHapusPilih">Hapus terpilih</button></div></div>
+      <div class="baris"><button class="kecil" id="bSemua">Pilih semua yang tampil</button><button class="kecil" id="bBab">Atur bab terpilih</button><button class="kecil" id="bPindah">Pindah mapel</button><button class="kecil" id="bUnduh">Unduh bank soal (CSV)</button><button class="kecil" id="bPv">Pratinjau terpilih</button><button class="kecil bahaya" id="bHapusPilih">Hapus terpilih</button></div></div>
     <div id="bTabel">${tabel}</div>`;
   pasangFilter(box,fBank,(t)=>gambarBank(t));
   const unitDari=id=>satuanBank(BANK).find(u=>u.soal[0].id===id);
@@ -369,6 +369,14 @@ function gambarBank(hanyaTabel){
   $("#bHapusPilih").onclick=()=>coba(async()=>{ if(!pilihBank.size) return notif("Centang soal dulu.");
     if(!confirm(`Hapus ${pilihBank.size} soal terpilih dari bank? Soal yang sudah disalin ke ujian tidak ikut terhapus.`)) return;
     const r=await rpc("p_bank_hapus",{p_token:token,p_ids:[...pilihBank]}); pilihBank.clear(); notif(`${r.dihapus} soal terhapus`); hlmBank(); });
+  $("#bPindah").onclick=()=>{ if(!pilihBank.size) return notif("Centang soal dulu.");
+    const opsiM=SAYA.mapel.map(m=>`<option value="${m.id}" ${m.id==bankMapel?"disabled":""}>${esc(m.nama)}</option>`).join("");
+    const {el,tutup}=modal("Pindah mapel", `<div class="redup">${pilihBank.size} soal terpilih akan dipindah. Soal yang sudah disalin ke ujian tidak ikut berubah.</div><label>Mapel tujuan</label><select id="mTujuan">${opsiM}</select><button class="utama" id="mPindah" style="margin-top:14px">Pindahkan</button>`,420);
+    el.querySelector("#mPindah").onclick=()=>coba(async()=>{ const r=await rpc("p_bank_mapel",{p_token:token,p_ids:[...pilihBank],p_mapel:+el.querySelector("#mTujuan").value}); pilihBank.clear(); tutup(); notif(`${r.dipindah} soal dipindah`); hlmBank(); }); };
+  $("#bUnduh").onclick=()=>{ if(!BANK.length) return notif("Belum ada soal."); const bersih=t=>String(t??"").replace(/\[img:[^\]]*\]/g,"[gambar]");
+    const kol=[["Bab","Subbab","Materi","Tipe","Soal","Opsi","Kunci","Pembahasan"]];
+    BANK.forEach(s=>kol.push([s.bab,s.subbab,s.materi,s.tipe,bersih(s.teks),(Array.isArray(s.opsi)?s.opsi:[]).map(bersih).join(" | "),JSON.stringify(s.kunci??""),bersih(s.pembahasan)]));
+    unduhCsv("bank-soal-"+((SAYA.mapel.find(m=>m.id==bankMapel)||{}).nama||"mapel").replace(/[^\w]+/g,"-"),kol); };
   $("#bBab").onclick=()=>{ if(!pilihBank.size) return notif("Centang soal dulu.");
     const {el,tutup}=modal("Atur bab / materi", `<div class="redup">${pilihBank.size} soal terpilih.</div>${inputBab("","")}<button class="utama" id="mSimpan" style="margin-top:14px">Simpan</button>`,460);
     el.querySelector("#mSimpan").onclick=()=>coba(async()=>{ const r=await rpc("p_bank_bab",{p_token:token,p_ids:[...pilihBank],p_bab:el.querySelector("#eBab").value.trim(),p_subbab:el.querySelector("#eSub").value.trim()}); notif(`${r.diubah} soal diperbarui`); tutup(); hlmBank(); }); };
